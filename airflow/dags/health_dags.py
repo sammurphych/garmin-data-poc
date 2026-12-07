@@ -97,7 +97,8 @@ def dashboards():
 
     @task.bash(cwd=str(REPO_ROOT), retry_delay=pendulum.duration(minutes=2))
     def build_and_publish() -> str:
-        return "set -a && . ./.env && set +a && dashboards/publish.sh"
+        # The trailing space matters: Airflow reads a command ending in ".sh" as a template file to load.
+        return "set -a && . ./.env && set +a && dashboards/publish.sh "
 
     build_and_publish()
 
