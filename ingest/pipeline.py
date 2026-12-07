@@ -1,11 +1,12 @@
-"""Run the source loads into DuckDB/MotherDuck.
+"""Run the source loads into the landing zone (see ingest/landing.py).
 
-    uv run python -m ingest.pipeline                # every configured source, WAREHOUSE from .env
+    uv run python -m ingest.pipeline                # every configured source
     uv run python -m ingest.pipeline withings       # one source
 
-Each source is its own dlt pipeline and raw schema (raw_garmin, raw_withings, raw_weather),
-named per warehouse so each warehouse tracks its own load progress and a fresh
-warehouse backfills in full.
+Each source is its own dlt pipeline, writing each load's rows as new Parquet files under <source>/ in the
+landing zone. Every resource is appended, never merged: a row Garmin sends again is a new copy, and the
+staging models keep the latest. ingest/load_bronze.py then appends the new files to bronze_<source> in the
+warehouse.
 """
 
 from __future__ import annotations
@@ -17,26 +18,21 @@ from pathlib import Path
 import dlt
 from dotenv import load_dotenv
 
+from ingest import landing
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-def destination():
-    if os.getenv("WAREHOUSE", "local") == "motherduck":
-        return dlt.destinations.motherduck(credentials={
-            "database": os.getenv("MOTHERDUCK_DATABASE", "health"),
-            "password": os.environ["MOTHERDUCK_TOKEN"],
-        })
-    return dlt.destinations.duckdb(str(REPO_ROOT / "health.duckdb"))
-
-
 def _run(source_name: str, source):
+    for resource in source.resources.values():
+        resource.apply_hints(write_disposition="append")  # bronze keeps every version; staging dedupes
     pipeline = dlt.pipeline(
-        pipeline_name=f"{source_name}_{os.getenv('WAREHOUSE', 'local')}",
-        destination=destination(),
-        dataset_name=f"raw_{source_name}",
-        pipelines_dir=os.getenv("DLT_PIPELINES_DIR"),  # None -> ~/.dlt; state is also kept in the destination
+        pipeline_name=landing.pipeline_name(source_name),
+        destination=landing.destination(),
+        dataset_name=source_name,
+        pipelines_dir=os.getenv("DLT_PIPELINES_DIR"),  # None -> ~/.dlt; state is also kept in the landing zone
     )
-    info = pipeline.run(source)
+    info = pipeline.run(source, loader_file_format="parquet")
     print(info)
     return info
 
@@ -74,9 +70,13 @@ def run_weather():
     from ingest.weather_source import weather_source
 
     with _warehouse() as con:
+        # Each activity's latest version in bronze, as staging.stg_activities picks it.
         starts = con.execute("""
             SELECT activity_id, start_latitude, start_longitude, CAST(CAST(start_time_gmt AS TIMESTAMP) AS DATE)
-            FROM raw_garmin.activities
+            FROM (
+                SELECT * FROM bronze_garmin.activities
+                QUALIFY ROW_NUMBER() OVER (PARTITION BY activity_id ORDER BY _dlt_load_id DESC, _landed_file DESC) = 1
+            )
             WHERE start_latitude IS NOT NULL AND start_longitude IS NOT NULL
         """).fetchall()
     return _run("weather", weather_source(starts))

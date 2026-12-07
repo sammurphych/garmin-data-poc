@@ -53,15 +53,20 @@ def weather_source(activity_starts: list[tuple[int, float, float, date]]):
     """activity_starts: (activity id, start latitude, start longitude, UTC start date) of every activity
     with a location."""
 
-    # Which area's weather applies to each activity. Only the rounded point is kept.
+    # Which area's weather applies to each activity. Only the rounded point is kept. Only activities not sent
+    # before, or whose area changed, since every row sent is kept in bronze.
     @dlt.resource(name="activity_areas", primary_key="activity_id", write_disposition="merge",
                   columns={"activity_id": {"data_type": "bigint"}})
     def activity_areas():
+        sent = dlt.current.resource_state().setdefault("sent_areas", {})  # activity id (str) -> "lat|lon"
         rows = []
         for activity_id, lat, lon, _ in activity_starts:
             a_lat, a_lon = area(lat, lon)
-            rows.append({"activity_id": activity_id, "latitude": a_lat, "longitude": a_lon})
-        yield rows
+            if sent.get(str(activity_id)) != f"{a_lat}|{a_lon}":
+                rows.append({"activity_id": activity_id, "latitude": a_lat, "longitude": a_lon})
+                sent[str(activity_id)] = f"{a_lat}|{a_lon}"
+        if rows:
+            yield rows
 
     @dlt.resource(name="hourly", primary_key=("latitude", "longitude", "time_utc"), write_disposition="merge",
                   columns={h: {"data_type": "double"} for h in HOURLY} | {"time_utc": {"data_type": "timestamp"}})

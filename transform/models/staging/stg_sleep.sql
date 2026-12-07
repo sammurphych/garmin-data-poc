@@ -5,6 +5,11 @@ MODEL (
   audits (not_null(columns := (calendar_date)), unique_values(columns := (calendar_date)))
 );
 
+WITH latest AS (  -- the latest version of each night: bronze keeps every version received
+  SELECT * FROM bronze_garmin.sleep
+  QUALIFY @latest_version(calendar_date)
+)
+
 SELECT
   CAST(calendar_date AS DATE)  AS calendar_date,  -- the date you woke up
   sleep_time_seconds / 3600.0  AS sleep_hours,
@@ -16,5 +21,5 @@ SELECT
   avg_sleep_stress,
   avg_heart_rate               AS sleep_avg_hr,
   sleep_scores__overall__value AS sleep_score
-FROM raw_garmin.sleep
+FROM latest
 WHERE sleep_time_seconds IS NOT NULL

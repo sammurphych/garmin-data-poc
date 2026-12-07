@@ -10,6 +10,11 @@ MODEL (
 );
 
 -- One row per Withings weigh-in. measured_date is the local date of the weigh-in.
+WITH latest AS (  -- the latest version of each weigh-in: bronze keeps every version received
+  SELECT * FROM bronze_withings.measures
+  QUALIFY @latest_version(grpid)
+)
+
 SELECT
   grpid,
   measured_at,
@@ -23,4 +28,4 @@ SELECT
   bone_mass_kg,
   hydration_kg,
   deviceid                                                         AS device_id
-FROM raw_withings.measures
+FROM latest

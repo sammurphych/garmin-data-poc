@@ -5,9 +5,14 @@ MODEL (
   audits (not_null(columns := (calendar_date)), unique_values(columns := (calendar_date)))
 );
 
+WITH latest AS (  -- the latest version of each night: bronze keeps every version received
+  SELECT * FROM bronze_garmin.hrv
+  QUALIFY @latest_version(calendar_date)
+)
+
 SELECT
   CAST(calendar_date AS DATE) AS calendar_date,
   last_night_avg              AS hrv_last_night_avg,
   weekly_avg                  AS hrv_weekly_avg,
   status                      AS hrv_status
-FROM raw_garmin.hrv
+FROM latest

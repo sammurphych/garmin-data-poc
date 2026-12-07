@@ -3,12 +3,15 @@
     uv run python transform/data_checks.py
 
 Prints one line of JSON (the last line is what Airflow's bash task passes on):
-    {"garmin_days_behind": 1, "flagged": [{"key": "activity:123", "title": "...", "detail": "..."}]}
+    {"garmin_days_behind": 1, "flagged": [{"key": "activity:123", "title": "...", "detail": "..."}],
+     "bronze_shrunk": [{"table": "bronze_garmin.sleep", "rows": 10, "appended": 12}]}
 
 - garmin_days_behind: days since the latest day with Garmin wellness data. More than 2 usually means the
   loads are failing quietly or the Personal API key expired (it lasts a year).
 - flagged: activities and weigh-ins from the last 14 days that marts.fct_activity_quality or
   marts.fct_weight_daily flag. The DAG remembers the keys it has already sent, so each is sent once.
+- bronze_shrunk: bronze tables with fewer rows than their manifest (_loaded_files) says were appended.
+  Bronze is append-only, so any entry means something removed rows outside ingest/load_bronze.py.
 
 The SQLMesh audits catch data that's wrong (and stop the run); these catch data that's real but suspect.
 """
@@ -58,7 +61,22 @@ def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
         change_text = f"{change:+.1f} kg on the previous weigh-in" if change is not None else "far from the day's lowest"
         flagged.append({"key": f"weight:{day}", "title": f"Check the weigh-in on {day}",
                         "detail": f"{weight:.1f} kg, {change_text}. Someone else on the scale?"})
-    return {"garmin_days_behind": behind, "flagged": flagged}
+    return {"garmin_days_behind": behind, "flagged": flagged, "bronze_shrunk": bronze_shrunk(con)}
+
+
+def bronze_shrunk(con: duckdb.DuckDBPyConnection) -> list[dict]:
+    shrunk = []
+    for schema, in con.sql("""
+        select table_schema from information_schema.tables
+        where table_catalog = current_database() and starts_with(table_schema, 'bronze_')
+          and table_name = '_loaded_files'
+    """).fetchall():
+        for table, appended in con.sql(
+                f"select table_name, sum(row_count) from {schema}._loaded_files group by table_name").fetchall():
+            rows = con.sql(f'select count(*) from {schema}."{table}"').fetchone()[0]
+            if rows < appended:
+                shrunk.append({"table": f"{schema}.{table}", "rows": rows, "appended": appended})
+    return shrunk
 
 
 if __name__ == "__main__":

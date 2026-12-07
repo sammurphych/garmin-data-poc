@@ -3,12 +3,16 @@
 How the DAGs fit together (Airflow's data-aware scheduling):
 
     garmin_poll    (every 30 min, only if a new activity)  ─┐
-    garmin_daily   (07:00 UTC: sleep, HRV, steps)          ─┼─> raw_garmin ─> raw_weather ─┐
-    withings_poll  (every 30 min, only if a new weigh-in)  ──────────────────> raw_withings ┴─> transform
+    garmin_daily   (07:00 UTC: sleep, HRV, steps)          ─┼─> bronze_garmin ─> bronze_weather ─┐
+    withings_poll  (every 30 min, only if a new weigh-in)  ───────────────────────> bronze_withings ┴─> transform
     rebuild_dashboards (Mon + Thu 08:00 UTC)
 
+Each source loads in two steps: land (the API's rows as new files in the landing bucket) then bronze (those
+files appended to the bronze tables in MotherDuck). Kept apart so a failed bronze load retries without
+calling the API again.
+
 A task with `outlets=[asset]` records an asset event when it succeeds, and a DAG with `schedule=asset`
-runs after it. raw_garmin has no DAG of its own: weather loads straight after Garmin, and the transform
+runs after it. bronze_garmin has no DAG of its own: weather loads straight after Garmin, and the transform
 waits for weather so new activities have their weather too.
 
 The tasks run the pipeline in the project's own venv with `uv run`, so Airflow's pinned dependencies never
@@ -30,9 +34,9 @@ from airflow.sdk import Asset, Variable, task
 REPO_ROOT = Path(__file__).resolve().parents[2]
 UV = shutil.which("uv") or "uv"
 
-RAW_GARMIN = Asset("raw_garmin")
-RAW_WEATHER = Asset("raw_weather")
-RAW_WITHINGS = Asset("raw_withings")
+BRONZE_GARMIN = Asset("bronze_garmin")
+BRONZE_WEATHER = Asset("bronze_weather")
+BRONZE_WITHINGS = Asset("bronze_withings")
 
 # One slot each, so two DAGs never load the same source at once: dlt keeps one state per source, and
 # Withings rotates its token on every login. Created by airflow/setup.sh.
@@ -79,7 +83,13 @@ DEFAULT_ARGS = {"retries": 1, "retry_delay": timedelta(minutes=5), "on_failure_c
 
 
 def pipeline(source: str) -> str:
+    """Lands a source: its new rows as files in the landing zone."""
     return f"{UV} run python -m ingest.pipeline {source}"
+
+
+def bronze(source: str) -> str:
+    """Appends a source's newly landed files to its bronze tables."""
+    return f"{UV} run python -m ingest.load_bronze {source}"
 
 
 @task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL)
@@ -88,15 +98,25 @@ def list_recent_activities() -> str:
     return f"{UV} run python -m ingest.changes garmin"
 
 
-@task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL, retries=2, outlets=[RAW_GARMIN])
+@task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL, retries=2)
 def load_garmin() -> str:
     return pipeline("garmin")
 
 
-@task.bash(cwd=str(REPO_ROOT), retries=2, outlets=[RAW_WEATHER])
+@task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL, outlets=[BRONZE_GARMIN])
+def bronze_garmin() -> str:
+    return bronze("garmin")
+
+
+@task.bash(cwd=str(REPO_ROOT), retries=2)
 def load_weather() -> str:
-    """After Garmin, because it looks up the activities Garmin just loaded."""
+    """After Garmin's bronze load, because it looks up the activities Garmin just loaded."""
     return pipeline("weather")
+
+
+@task.bash(cwd=str(REPO_ROOT), outlets=[BRONZE_WEATHER])
+def bronze_weather() -> str:
+    return bronze("weather")
 
 
 @task
@@ -107,10 +127,10 @@ def remember_activities(ids_json: str) -> None:
 
 
 def garmin_then_weather(ids):
-    """list_recent_activities' output -> load Garmin -> load weather, and remember the ids once Garmin loaded.
-    Returns the first task, so a DAG can put a check in front of it."""
+    """list_recent_activities' output -> land and bronze Garmin -> land and bronze weather, and remember the ids
+    once Garmin landed. Returns the first task, so a DAG can put a check in front of it."""
     garmin = load_garmin()
-    garmin >> load_weather()
+    garmin >> bronze_garmin() >> load_weather() >> bronze_weather()
     garmin >> remember_activities(ids)
     return garmin
 

@@ -5,6 +5,11 @@ MODEL (
   audits (not_null(columns := (calendar_date)), unique_values(columns := (calendar_date)))
 );
 
+WITH latest AS (  -- the latest version of each day: bronze keeps every version received
+  SELECT * FROM bronze_garmin.daily_summaries
+  QUALIFY @latest_version(calendar_date)
+)
+
 SELECT
   CAST(calendar_date AS DATE)      AS calendar_date,
   movement__steps__value           AS steps,
@@ -23,4 +28,4 @@ SELECT
   body_battery__charged_value      AS body_battery_charged,
   body_battery__drained_value      AS body_battery_drained,
   respiration__avg_value           AS respiration_avg
-FROM raw_garmin.daily_summaries
+FROM latest

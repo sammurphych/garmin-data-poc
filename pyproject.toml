@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Personal running and health data on free tiers: dlt + MotherDuck + SQLMesh + Cube + Evidence, orchestrated by Airflow"
 requires-python = ">=3.11"
 dependencies = [
-    "dlt[motherduck]>=1.0",
+    "dlt[motherduck,s3]>=1.0",
     "sqlmesh>=0.150",
     "httpx>=0.27",
     "python-dotenv>=1.0",

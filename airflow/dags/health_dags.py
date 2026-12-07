@@ -12,7 +12,7 @@ import pendulum
 from airflow.sdk import Variable, dag, task
 
 from health_common import (
-    DEFAULT_ARGS, RAW_WEATHER, RAW_WITHINGS, REPO_ROOT, UV, WITHINGS_POOL, garmin_then_weather,
+    BRONZE_WEATHER, BRONZE_WITHINGS, DEFAULT_ARGS, REPO_ROOT, UV, WITHINGS_POOL, bronze, garmin_then_weather,
     list_recent_activities, pipeline, seen_activities, send_ntfy,
 )
 
@@ -63,14 +63,18 @@ def withings_poll():
         print(f"New or edited weigh-ins: {count}")
         return int(count) > 0
 
-    @task.bash(cwd=str(REPO_ROOT), pool=WITHINGS_POOL, outlets=[RAW_WITHINGS])
+    @task.bash(cwd=str(REPO_ROOT), pool=WITHINGS_POOL)
     def load_withings() -> str:
         return pipeline("withings")
 
-    new_weigh_in(count_new_weigh_ins()) >> load_withings()
+    @task.bash(cwd=str(REPO_ROOT), pool=WITHINGS_POOL, outlets=[BRONZE_WITHINGS])
+    def bronze_withings() -> str:
+        return bronze("withings")
+
+    new_weigh_in(count_new_weigh_ins()) >> load_withings() >> bronze_withings()
 
 
-@dag(schedule=(RAW_WEATHER | RAW_WITHINGS), start_date=START, catchup=False, max_active_runs=1,
+@dag(schedule=(BRONZE_WEATHER | BRONZE_WITHINGS), start_date=START, catchup=False, max_active_runs=1,
      default_args={**DEFAULT_ARGS, "retries": 0}, tags=["health"])
 def transform():
     """Runs whenever new Garmin (with its weather) or Withings data has loaded. --ignore-cron with the
@@ -125,6 +129,9 @@ def data_checks():
         if behind is not None and behind > 2:
             send_ntfy("No new Garmin data", f"The latest day with Garmin data is {behind} days ago. Is the "
                       "Personal API key still valid? Check the garmin_daily runs.", priority="high", tags="warning")
+        for t in result.get("bronze_shrunk", []):
+            send_ntfy("Bronze lost rows", f"{t['table']} has {t['rows']} rows but {t['appended']} were appended. "
+                      "Bronze is append-only: rebuild it from the landing bucket.", priority="high", tags="warning")
         sent = set(json.loads(Variable.get(ALERTED_FLAGS, default="[]")))
         new = [f for f in result["flagged"] if f["key"] not in sent]
         for flag in new:

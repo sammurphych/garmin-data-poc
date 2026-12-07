@@ -6,8 +6,13 @@ MODEL (
 );
 
 -- The area whose weather applies to each activity: its start point rounded to 0.1 degrees (about 11 km).
+WITH latest AS (  -- the latest version of each activity: bronze keeps every version received
+  SELECT * FROM bronze_weather.activity_areas
+  QUALIFY @latest_version(activity_id)
+)
+
 SELECT
   activity_id,
   latitude,
   longitude
-FROM raw_weather.activity_areas
+FROM latest

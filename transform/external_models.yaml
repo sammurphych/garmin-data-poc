@@ -1,4 +1,4 @@
-- name: '"health"."raw_garmin"."activities"'
+- name: '"health"."bronze_garmin"."activities"'
   columns:
     activity_id: BIGINT
     activity_name: TEXT
@@ -10,9 +10,14 @@
     is_parent: BOOLEAN
     distance: DOUBLE
     duration: DOUBLE
+    elapsed_duration: DOUBLE
+    moving_duration: DOUBLE
     elevation_gain: DOUBLE
     elevation_loss: DOUBLE
     average_speed: DOUBLE
+    max_speed: DOUBLE
+    start_latitude: DOUBLE
+    start_longitude: DOUBLE
     has_images: BOOLEAN
     owner_id: BIGINT
     owner_display_name: TEXT
@@ -21,14 +26,69 @@
     owner_profile_image_url_medium: TEXT
     owner_profile_image_url_large: TEXT
     calories: DOUBLE
+    bmr_calories: DOUBLE
+    average_hr: DOUBLE
+    max_hr: DOUBLE
+    average_running_cadence_in_steps_per_minute: DOUBLE
+    max_running_cadence_in_steps_per_minute: DOUBLE
+    steps: BIGINT
     has_video: BOOLEAN
     begin_timestamp: BIGINT
+    sport_type_id: BIGINT
+    avg_power: DOUBLE
+    max_power: DOUBLE
+    aerobic_training_effect: DOUBLE
+    anaerobic_training_effect: DOUBLE
+    norm_power: DOUBLE
+    avg_vertical_oscillation: DOUBLE
+    avg_ground_contact_time: DOUBLE
+    avg_stride_length: DOUBLE
+    avg_vertical_ratio: DOUBLE
+    min_elevation: DOUBLE
+    max_elevation: DOUBLE
+    avg_elevation: DOUBLE
+    max_double_cadence: DOUBLE
+    is_elevation_corrected: BOOLEAN
+    is_deco_dive: BOOLEAN
+    max_vertical_speed: DOUBLE
+    manufacturer: TEXT
+    location_name: TEXT
+    lap_count: BIGINT
+    end_latitude: DOUBLE
+    end_longitude: DOUBLE
+    water_estimated: DOUBLE
+    training_effect_label: TEXT
+    activity_training_load: DOUBLE
+    min_activity_lap_duration: DOUBLE
+    aerobic_training_effect_message: TEXT
+    anaerobic_training_effect_message: TEXT
     is_manual_activity: BOOLEAN
+    moderate_intensity_minutes: BIGINT
+    vigorous_intensity_minutes: BIGINT
+    avg_grade_adjusted_speed: DOUBLE
+    difference_body_battery: BIGINT
+    fastest_split_1000: DOUBLE
+    fastest_split_1609: DOUBLE
+    fastest_split_5000: DOUBLE
+    hr_time_in_zone_1: DOUBLE
+    hr_time_in_zone_2: DOUBLE
+    hr_time_in_zone_3: DOUBLE
+    hr_time_in_zone_4: DOUBLE
+    hr_time_in_zone_5: DOUBLE
+    power_time_in_zone_1: DOUBLE
+    power_time_in_zone_2: DOUBLE
+    power_time_in_zone_3: DOUBLE
+    power_time_in_zone_4: DOUBLE
+    power_time_in_zone_5: DOUBLE
+    end_time_gmt: TIMESTAMPTZ
     qualifying_dive: BOOLEAN
+    activity_uuid: TEXT
     auto_calc_calories: BOOLEAN
+    elevation_corrected: BOOLEAN
     favorite: BOOLEAN
     pr: BOOLEAN
     parent: BOOLEAN
+    deco_dive: BOOLEAN
     manual_activity: BOOLEAN
     privacy__type_id: BIGINT
     privacy__type_key: TEXT
@@ -39,15 +99,8 @@
     activity_type__parent_type_id: BIGINT
     _dlt_load_id: TEXT
     _dlt_id: TEXT
-    max_speed: DOUBLE
-    start_latitude: DOUBLE
-    start_longitude: DOUBLE
-    is_elevation_corrected: BOOLEAN
-    elevation_corrected: BOOLEAN
-    min_elevation: DOUBLE
-    max_elevation: DOUBLE
-    activity_uuid: TEXT
-    elapsed_duration: DOUBLE
+    v_o2_max_value: DOUBLE
+    fastest_split_10000: DOUBLE
     average_swim_cadence_in_strokes_per_minute: DOUBLE
     max_swim_cadence_in_strokes_per_minute: DOUBLE
     average_swolf: DOUBLE
@@ -56,61 +109,24 @@
     strokes: DOUBLE
     avg_stroke_distance: DOUBLE
     avg_strokes: DOUBLE
-    end_time_gmt: TIMESTAMPTZ
     unit_of_pool_length__unit_key: TEXT
-    sport_type_id: BIGINT
-    location_name: TEXT
-    moving_duration: DOUBLE
-    max_vertical_speed: DOUBLE
-    lap_count: BIGINT
     summarized_dive_info__total_surface_time: BIGINT
-    average_hr: DOUBLE
-    max_hr: DOUBLE
-    average_running_cadence_in_steps_per_minute: DOUBLE
-    max_running_cadence_in_steps_per_minute: DOUBLE
-    steps: BIGINT
-    aerobic_training_effect: DOUBLE
-    avg_stride_length: DOUBLE
     max_ftp: DOUBLE
-    max_double_cadence: DOUBLE
-    manufacturer: TEXT
     average_biking_cadence_in_rev_per_minute: DOUBLE
     max_biking_cadence_in_rev_per_minute: DOUBLE
     min_temperature: DOUBLE
     max_temperature: DOUBLE
-    is_deco_dive: BOOLEAN
     avg_vertical_speed: DOUBLE
-    deco_dive: BOOLEAN
     total_reps: BIGINT
-    min_activity_lap_duration: DOUBLE
-    anaerobic_training_effect: DOUBLE
-    end_latitude: DOUBLE
-    end_longitude: DOUBLE
-    water_estimated: DOUBLE
     min_respiration_rate: DOUBLE
     max_respiration_rate: DOUBLE
     avg_respiration_rate: DOUBLE
-    training_effect_label: TEXT
-    activity_training_load: DOUBLE
-    aerobic_training_effect_message: TEXT
-    anaerobic_training_effect_message: TEXT
-    moderate_intensity_minutes: BIGINT
-    vigorous_intensity_minutes: BIGINT
-    bmr_calories: DOUBLE
     lactate_threshold_bpm: DOUBLE
-    fastest_split_1000: DOUBLE
-    fastest_split_1609: DOUBLE
     fastest_split_100: DOUBLE
     fastest_split_400: DOUBLE
     fastest_split_750: DOUBLE
-    hr_time_in_zone_1: DOUBLE
-    hr_time_in_zone_2: DOUBLE
-    hr_time_in_zone_3: DOUBLE
-    hr_time_in_zone_4: DOUBLE
-    hr_time_in_zone_5: DOUBLE
     fastest_split_91: DOUBLE
     fastest_split_457: DOUBLE
-    fastest_split_5000: DOUBLE
     total_sets: BIGINT
     active_sets: BIGINT
     avg_stress: DOUBLE
@@ -118,409 +134,72 @@
     end_stress: DOUBLE
     difference_stress: DOUBLE
     max_stress: DOUBLE
-    fastest_split_10000: DOUBLE
     fastest_split_21098: DOUBLE
-    avg_power: DOUBLE
-    max_power: DOUBLE
-    norm_power: DOUBLE
-    avg_vertical_oscillation: DOUBLE
-    avg_ground_contact_time: DOUBLE
-    avg_vertical_ratio: DOUBLE
-    avg_grade_adjusted_speed: DOUBLE
-    difference_body_battery: BIGINT
-    power_time_in_zone_1: DOUBLE
-    power_time_in_zone_2: DOUBLE
-    power_time_in_zone_3: DOUBLE
-    power_time_in_zone_4: DOUBLE
-    power_time_in_zone_5: DOUBLE
-    avg_elevation: DOUBLE
-  gateway: local
-- name: '"health"."raw_garmin"."daily_summaries"'
-  columns:
-    uuid: TEXT
-    user_profile_pk: BIGINT
-    calendar_date: TEXT
-    source: TEXT
-    includes_wellness_data: BOOLEAN
-    includes_activity_data: BOOLEAN
-    stress__rest_proportion: DOUBLE
-    stress__activity_proportion: DOUBLE
-    stress__uncategorized_proportion: DOUBLE
-    stress__low_stress_proportion: DOUBLE
-    stress__medium_stress_proportion: DOUBLE
-    stress__high_stress_proportion: DOUBLE
-    calories__burned_active: BIGINT
-    calories__burned_total: BIGINT
-    calories__consumed_remaining: BIGINT
-    movement__floors_descended__value: BIGINT
-    movement__floors_descended__distance_in_meters: DOUBLE
-    movement__floors_ascended__value: BIGINT
-    movement__floors_ascended__distance_in_meters: DOUBLE
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    wellness_chronology__total_duration_in_millis: BIGINT
-    wellness_chronology__start_timestamp_gmt: TIMESTAMPTZ
-    wellness_chronology__start_timestamp_local: TIMESTAMPTZ
-    wellness_chronology__end_timestamp_gmt: TIMESTAMPTZ
-    wellness_chronology__end_timestamp_local: TIMESTAMPTZ
-    body_battery__charged_value: BIGINT
-    body_battery__drained_value: BIGINT
-    body_battery__feature_version: TEXT
-    stress__avg_level: BIGINT
-    stress__max_level: BIGINT
-    stress__qualifier: TEXT
-    stress__total_duration_in_millis: BIGINT
-    stress__rest_duration_in_millis: BIGINT
-    stress__activity_duration_in_millis: BIGINT
-    stress__uncategorized_duration_in_millis: BIGINT
-    stress__low_stress_duration_in_millis: BIGINT
-    stress__medium_stress_duration_in_millis: BIGINT
-    stress__high_stress_duration_in_millis: BIGINT
-    intensity_minutes__goal: BIGINT
-    intensity_minutes__moderate: BIGINT
-    intensity_minutes__vigorous: BIGINT
-    heart_rate__min_value: BIGINT
-    heart_rate__max_value: BIGINT
-    heart_rate__resting_value: BIGINT
-    calories__burned_resting: BIGINT
-    movement__floors_ascended__goal: BIGINT
-    movement__steps__goal: BIGINT
-    movement__steps__value: BIGINT
-    movement__steps__distance_in_meters: DOUBLE
-    pulse_ox__avg_altitude_in_meters: DOUBLE
-    respiration__avg_value: BIGINT
-    respiration__max_value: BIGINT
-    respiration__min_value: BIGINT
-    respiration__latest_value: BIGINT
-    respiration__latest_timestamp_gmt: TIMESTAMPTZ
-    body_battery__min_value: BIGINT
-    body_battery__max_value: BIGINT
-    body_battery__latest_value: BIGINT
-    hydration__goal_in_ml: BIGINT
-    hydration__goal_in_fractional_ml: DOUBLE
-    hydration__consumed_in_ml: BIGINT
-    hydration__consumed_in_fractional_ml: DOUBLE
-    pulse_ox__avg_value: BIGINT
-    pulse_ox__min_value: BIGINT
-    pulse_ox__latest_value: BIGINT
-    pulse_ox__latest_timestamp_gmt: TIMESTAMPTZ
-    pulse_ox__latest_timestamp_local: TIMESTAMPTZ
-    calories__consumed_goal: BIGINT
-    calories__consumed_value: BIGINT
-    respiration__algorithm_version: BIGINT
-    body_battery__end_of_day_dynamic_feedback_event__event_timestamp_gmt: 
-      TIMESTAMPTZ
-    body_battery__end_of_day_dynamic_feedback_event__body_battery_level: TEXT
-    body_battery__end_of_day_dynamic_feedback_event__feedback_short_type: TEXT
-    body_battery__end_of_day_dynamic_feedback_event__feedback_long_type: TEXT
-    body_battery__dynamic_feedback_event__event_timestamp_gmt: TIMESTAMPTZ
-    body_battery__dynamic_feedback_event__body_battery_level: TEXT
-    body_battery__dynamic_feedback_event__feedback_short_type: TEXT
-    body_battery__dynamic_feedback_event__feedback_long_type: TEXT
-  gateway: local
-- name: '"health"."raw_garmin"."hrv"'
-  columns:
-    calendar_date: TEXT
-    last_night_avg: BIGINT
-    last_night5_min_high: BIGINT
-    status: TEXT
-    feedback_phrase: TEXT
-    create_time_stamp: TIMESTAMPTZ
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    weekly_avg: BIGINT
-    baseline__low_upper: BIGINT
-    baseline__balanced_low: BIGINT
-    baseline__balanced_upper: BIGINT
-    baseline__marker_value: DOUBLE
-  gateway: local
-- name: '"health"."raw_garmin"."sleep"'
-  columns:
-    id: BIGINT
-    user_profile_pk: BIGINT
-    calendar_date: TEXT
-    sleep_time_seconds: BIGINT
-    nap_time_seconds: BIGINT
-    sleep_window_confirmed: BOOLEAN
-    sleep_window_confirmation_type: TEXT
-    sleep_start_timestamp_gmt: BIGINT
-    sleep_end_timestamp_gmt: BIGINT
-    sleep_start_timestamp_local: BIGINT
-    sleep_end_timestamp_local: BIGINT
-    auto_sleep_start_timestamp_gmt: BIGINT
-    auto_sleep_end_timestamp_gmt: BIGINT
-    unmeasurable_sleep_seconds: BIGINT
-    deep_sleep_seconds: BIGINT
-    light_sleep_seconds: BIGINT
-    rem_sleep_seconds: BIGINT
-    awake_sleep_seconds: BIGINT
-    device_rem_capable: BOOLEAN
-    retro: BOOLEAN
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    sleep_from_device: BOOLEAN
-    average_respiration_value: DOUBLE
-    lowest_respiration_value: DOUBLE
-    highest_respiration_value: DOUBLE
-    awake_count: BIGINT
-    avg_sleep_stress: DOUBLE
-    age_group: TEXT
-    sleep_score_feedback: TEXT
-    sleep_score_insight: TEXT
-    sleep_version: BIGINT
-    sleep_scores__deep_percentage__value: BIGINT
-    sleep_scores__deep_percentage__qualifier_key: TEXT
-    sleep_scores__deep_percentage__optimal_start: DOUBLE
-    sleep_scores__deep_percentage__optimal_end: DOUBLE
-    sleep_scores__deep_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__deep_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__light_percentage__value: BIGINT
-    sleep_scores__light_percentage__qualifier_key: TEXT
-    sleep_scores__light_percentage__optimal_start: DOUBLE
-    sleep_scores__light_percentage__optimal_end: DOUBLE
-    sleep_scores__light_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__light_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__restlessness__qualifier_key: TEXT
-    sleep_scores__rem_percentage__value: BIGINT
-    sleep_scores__rem_percentage__qualifier_key: TEXT
-    sleep_scores__rem_percentage__optimal_start: DOUBLE
-    sleep_scores__rem_percentage__optimal_end: DOUBLE
-    sleep_scores__rem_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__rem_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__overall__value: BIGINT
-    sleep_scores__overall__qualifier_key: TEXT
-    sleep_scores__awake_count__qualifier_key: TEXT
-    sleep_scores__awake_count__optimal_start: DOUBLE
-    sleep_scores__awake_count__optimal_end: DOUBLE
-    sleep_scores__stress__qualifier_key: TEXT
-    sleep_scores__stress__optimal_start: DOUBLE
-    sleep_scores__stress__optimal_end: DOUBLE
-    sleep_scores__total_duration__qualifier_key: TEXT
-    sleep_scores__total_duration__optimal_start: DOUBLE
-    sleep_scores__total_duration__optimal_end: DOUBLE
-    sleep_scores__restlessness__optimal_start: DOUBLE
-    sleep_scores__restlessness__optimal_end: DOUBLE
-    average_sp_o2_value: DOUBLE
-    lowest_sp_o2_value: BIGINT
-    highest_sp_o2_value: BIGINT
-    average_sp_o2_hr_sleep: DOUBLE
-    next_sleep_need__user_profile_pk: BIGINT
-    next_sleep_need__calendar_date: TEXT
-    next_sleep_need__device_id: BIGINT
-    next_sleep_need__timestamp_gmt: TIMESTAMPTZ
-    next_sleep_need__baseline: BIGINT
-    next_sleep_need__actual: BIGINT
-    next_sleep_need__feedback: TEXT
-    next_sleep_need__training_feedback: TEXT
-    next_sleep_need__sleep_history_adjustment: TEXT
-    next_sleep_need__hrv_adjustment: TEXT
-    next_sleep_need__nap_adjustment: TEXT
-    next_sleep_need__displayed_for_the_day: BOOLEAN
-    next_sleep_need__preferred_activity_tracker: BOOLEAN
-    sleep_need__user_profile_pk: BIGINT
-    sleep_need__calendar_date: TEXT
-    sleep_need__device_id: BIGINT
-    sleep_need__timestamp_gmt: TIMESTAMPTZ
-    sleep_need__baseline: BIGINT
-    sleep_need__actual: BIGINT
-    sleep_need__feedback: TEXT
-    sleep_need__training_feedback: TEXT
-    sleep_need__sleep_history_adjustment: TEXT
-    sleep_need__hrv_adjustment: TEXT
-    sleep_need__nap_adjustment: TEXT
-    sleep_need__displayed_for_the_day: BOOLEAN
-    sleep_need__preferred_activity_tracker: BOOLEAN
-    sleep_score_personalized_insight: TEXT
-    avg_heart_rate: DOUBLE
-  gateway: local
-- name: '"health"."raw_garmin"."activities"'
-  columns:
-    activity_id: BIGINT
-    activity_name: TEXT
-    start_time_local: TIMESTAMPTZ
-    start_time_gmt: TIMESTAMPTZ
-    is_favorite: BOOLEAN
-    is_pr: BOOLEAN
-    is_auto_calc_calories: BOOLEAN
-    is_parent: BOOLEAN
-    distance: DOUBLE
-    duration: DOUBLE
-    elevation_gain: DOUBLE
-    elevation_loss: DOUBLE
-    average_speed: DOUBLE
-    has_images: BOOLEAN
-    owner_id: BIGINT
-    owner_display_name: TEXT
-    owner_full_name: TEXT
-    owner_profile_image_url_small: TEXT
-    owner_profile_image_url_medium: TEXT
-    owner_profile_image_url_large: TEXT
-    calories: DOUBLE
-    has_video: BOOLEAN
-    begin_timestamp: BIGINT
-    is_manual_activity: BOOLEAN
-    qualifying_dive: BOOLEAN
-    auto_calc_calories: BOOLEAN
-    favorite: BOOLEAN
-    pr: BOOLEAN
-    parent: BOOLEAN
-    manual_activity: BOOLEAN
-    privacy__type_id: BIGINT
-    privacy__type_key: TEXT
-    event_type__type_id: BIGINT
-    event_type__type_key: TEXT
-    activity_type__type_id: BIGINT
-    activity_type__type_key: TEXT
-    activity_type__parent_type_id: BIGINT
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    max_speed: DOUBLE
-    start_latitude: DOUBLE
-    start_longitude: DOUBLE
-    is_elevation_corrected: BOOLEAN
-    elevation_corrected: BOOLEAN
-    min_elevation: DOUBLE
-    max_elevation: DOUBLE
-    activity_uuid: TEXT
-    elapsed_duration: DOUBLE
-    average_swim_cadence_in_strokes_per_minute: DOUBLE
-    max_swim_cadence_in_strokes_per_minute: DOUBLE
-    average_swolf: DOUBLE
-    active_lengths: BIGINT
-    pool_length: DOUBLE
-    strokes: DOUBLE
-    avg_stroke_distance: DOUBLE
-    avg_strokes: DOUBLE
-    end_time_gmt: TIMESTAMPTZ
-    unit_of_pool_length__unit_key: TEXT
-    sport_type_id: BIGINT
-    location_name: TEXT
-    moving_duration: DOUBLE
-    max_vertical_speed: DOUBLE
-    lap_count: BIGINT
-    summarized_dive_info__total_surface_time: BIGINT
-    average_hr: DOUBLE
-    max_hr: DOUBLE
-    average_running_cadence_in_steps_per_minute: DOUBLE
-    max_running_cadence_in_steps_per_minute: DOUBLE
-    steps: BIGINT
-    aerobic_training_effect: DOUBLE
-    avg_stride_length: DOUBLE
-    max_ftp: DOUBLE
-    max_double_cadence: DOUBLE
-    manufacturer: TEXT
-    average_biking_cadence_in_rev_per_minute: DOUBLE
-    max_biking_cadence_in_rev_per_minute: DOUBLE
-    min_temperature: DOUBLE
-    max_temperature: DOUBLE
-    is_deco_dive: BOOLEAN
-    avg_vertical_speed: DOUBLE
-    deco_dive: BOOLEAN
-    total_reps: BIGINT
-    min_activity_lap_duration: DOUBLE
-    anaerobic_training_effect: DOUBLE
-    end_latitude: DOUBLE
-    end_longitude: DOUBLE
-    water_estimated: DOUBLE
-    min_respiration_rate: DOUBLE
-    max_respiration_rate: DOUBLE
-    avg_respiration_rate: DOUBLE
-    training_effect_label: TEXT
-    activity_training_load: DOUBLE
-    aerobic_training_effect_message: TEXT
-    anaerobic_training_effect_message: TEXT
-    moderate_intensity_minutes: BIGINT
-    vigorous_intensity_minutes: BIGINT
-    bmr_calories: DOUBLE
-    lactate_threshold_bpm: DOUBLE
-    fastest_split_1000: DOUBLE
-    fastest_split_1609: DOUBLE
-    fastest_split_100: DOUBLE
-    fastest_split_400: DOUBLE
-    fastest_split_750: DOUBLE
-    hr_time_in_zone_1: DOUBLE
-    hr_time_in_zone_2: DOUBLE
-    hr_time_in_zone_3: DOUBLE
-    hr_time_in_zone_4: DOUBLE
-    hr_time_in_zone_5: DOUBLE
-    fastest_split_91: DOUBLE
-    fastest_split_457: DOUBLE
-    fastest_split_5000: DOUBLE
-    total_sets: BIGINT
-    active_sets: BIGINT
-    avg_stress: DOUBLE
-    start_stress: DOUBLE
-    end_stress: DOUBLE
-    difference_stress: DOUBLE
-    max_stress: DOUBLE
-    fastest_split_10000: DOUBLE
-    fastest_split_21098: DOUBLE
-    avg_power: DOUBLE
-    max_power: DOUBLE
-    norm_power: DOUBLE
-    avg_vertical_oscillation: DOUBLE
-    avg_ground_contact_time: DOUBLE
-    avg_vertical_ratio: DOUBLE
-    avg_grade_adjusted_speed: DOUBLE
-    difference_body_battery: BIGINT
-    power_time_in_zone_1: DOUBLE
-    power_time_in_zone_2: DOUBLE
-    power_time_in_zone_3: DOUBLE
-    power_time_in_zone_4: DOUBLE
-    power_time_in_zone_5: DOUBLE
-    avg_elevation: DOUBLE
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."activities__split_summaries"'
+- name: '"health"."bronze_garmin"."activities__split_summaries"'
   columns:
+    no_of_splits: BIGINT
     total_ascent: DOUBLE
     duration: DOUBLE
     split_type: TEXT
-    num_climb_sends: BIGINT
-    distance: DOUBLE
-    average_speed: DOUBLE
-    max_speed: DOUBLE
-    num_falls: BIGINT
-    _dlt_root_id: TEXT
-    _dlt_parent_id: TEXT
-    _dlt_list_idx: BIGINT
-    _dlt_id: TEXT
     max_elevation_gain: DOUBLE
     average_elevation_gain: DOUBLE
     max_distance: BIGINT
-    no_of_splits: BIGINT
-    elevation_loss: DOUBLE
     max_distance_with_precision: DOUBLE
+    distance: DOUBLE
+    average_speed: DOUBLE
+    max_speed: DOUBLE
+    elevation_loss: DOUBLE
     avg_step_frequency: DOUBLE
     avg_step_length: DOUBLE
     vertical_ratio: DOUBLE
     vertical_oscillation: DOUBLE
     avg_ground_contact_time: DOUBLE
+    _dlt_parent_id: TEXT
+    _dlt_list_idx: BIGINT
+    _dlt_id: TEXT
+    num_climb_sends: BIGINT
+    num_falls: BIGINT
+    _dlt_root_id: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."activity_samples"'
+- name: '"health"."bronze_garmin"."activity_samples"'
   columns:
     activity_id: BIGINT
     sample_index: BIGINT
-    direct_timestamp: DOUBLE
-    sum_duration: DOUBLE
+    direct_speed: DOUBLE
     direct_elevation: DOUBLE
+    sum_distance: DOUBLE
+    direct_double_cadence: DOUBLE
+    direct_fractional_cadence: DOUBLE
     sum_moving_duration: DOUBLE
+    direct_run_cadence: DOUBLE
+    direct_grade_adjusted_speed: DOUBLE
+    sum_duration: DOUBLE
+    direct_heart_rate: DOUBLE
+    direct_power: DOUBLE
+    direct_timestamp: DOUBLE
+    direct_potential_stamina: DOUBLE
     sum_elapsed_duration: DOUBLE
+    direct_body_battery: DOUBLE
+    direct_available_stamina: DOUBLE
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     direct_vertical_speed: DOUBLE
-    sum_distance: DOUBLE
-    direct_speed: DOUBLE
-    direct_swim_cadence: DOUBLE
-    direct_run_cadence: DOUBLE
-    direct_corrected_elevation: DOUBLE
-    direct_heart_rate: DOUBLE
-    direct_uncorrected_elevation: DOUBLE
-    direct_double_cadence: DOUBLE
-    direct_fractional_cadence: DOUBLE
+    sum_accumulated_power: DOUBLE
+    direct_stride_length: DOUBLE
+    direct_vertical_oscillation: DOUBLE
+    direct_vertical_ratio: DOUBLE
+    direct_ground_contact_time: DOUBLE
     direct_performance_condition: DOUBLE
+    direct_swim_cadence: DOUBLE
+    direct_corrected_elevation: DOUBLE
+    direct_uncorrected_elevation: DOUBLE
     direct_air_temperature: DOUBLE
     direct_bike_cadence: DOUBLE
-    sum_accumulated_power: DOUBLE
     connect_iq_developer_field_01: DOUBLE
     connect_iq_developer_field_02: DOUBLE
     connect_iq_developer_field_03: DOUBLE
@@ -531,17 +210,10 @@
     connect_iq_developer_field_12: DOUBLE
     direct_respiration_rate: DOUBLE
     direct_current_stress: DOUBLE
-    direct_body_battery: DOUBLE
-    direct_power: DOUBLE
-    direct_available_stamina: DOUBLE
-    direct_potential_stamina: DOUBLE
-    direct_grade_adjusted_speed: DOUBLE
-    direct_stride_length: DOUBLE
-    direct_vertical_oscillation: DOUBLE
-    direct_vertical_ratio: DOUBLE
-    direct_ground_contact_time: DOUBLE
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."daily_summaries"'
+- name: '"health"."bronze_garmin"."daily_summaries"'
   columns:
     uuid: TEXT
     user_profile_pk: BIGINT
@@ -549,31 +221,39 @@
     source: TEXT
     includes_wellness_data: BOOLEAN
     includes_activity_data: BOOLEAN
+    pulse_ox__avg_altitude_in_meters: DOUBLE
+    respiration__avg_value: BIGINT
+    respiration__max_value: BIGINT
+    respiration__min_value: BIGINT
+    respiration__latest_value: BIGINT
+    respiration__latest_timestamp_gmt: TIMESTAMPTZ
+    respiration__algorithm_version: BIGINT
+    hydration__goal_in_ml: BIGINT
+    hydration__goal_in_fractional_ml: DOUBLE
+    hydration__consumed_in_ml: BIGINT
+    hydration__consumed_in_fractional_ml: DOUBLE
+    body_battery__min_value: BIGINT
+    body_battery__max_value: BIGINT
+    body_battery__charged_value: BIGINT
+    body_battery__drained_value: BIGINT
+    body_battery__latest_value: BIGINT
+    body_battery__feature_version: TEXT
+    body_battery__end_of_day_dynamic_feedback_event__event_timestamp_gmt: TIMESTAMPTZ
+    body_battery__end_of_day_dynamic_feedback_event__body_battery_level: TEXT
+    body_battery__end_of_day_dynamic_feedback_event__feedback_short_type: TEXT
+    body_battery__end_of_day_dynamic_feedback_event__feedback_long_type: TEXT
+    body_battery__dynamic_feedback_event__event_timestamp_gmt: TIMESTAMPTZ
+    body_battery__dynamic_feedback_event__body_battery_level: TEXT
+    body_battery__dynamic_feedback_event__feedback_short_type: TEXT
+    body_battery__dynamic_feedback_event__feedback_long_type: TEXT
+    stress__avg_level: BIGINT
+    stress__max_level: BIGINT
     stress__rest_proportion: DOUBLE
     stress__activity_proportion: DOUBLE
     stress__uncategorized_proportion: DOUBLE
     stress__low_stress_proportion: DOUBLE
     stress__medium_stress_proportion: DOUBLE
     stress__high_stress_proportion: DOUBLE
-    calories__burned_active: BIGINT
-    calories__burned_total: BIGINT
-    calories__consumed_remaining: BIGINT
-    movement__floors_descended__value: BIGINT
-    movement__floors_descended__distance_in_meters: DOUBLE
-    movement__floors_ascended__value: BIGINT
-    movement__floors_ascended__distance_in_meters: DOUBLE
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    wellness_chronology__total_duration_in_millis: BIGINT
-    wellness_chronology__start_timestamp_gmt: TIMESTAMPTZ
-    wellness_chronology__start_timestamp_local: TIMESTAMPTZ
-    wellness_chronology__end_timestamp_gmt: TIMESTAMPTZ
-    wellness_chronology__end_timestamp_local: TIMESTAMPTZ
-    body_battery__charged_value: BIGINT
-    body_battery__drained_value: BIGINT
-    body_battery__feature_version: TEXT
-    stress__avg_level: BIGINT
-    stress__max_level: BIGINT
     stress__qualifier: TEXT
     stress__total_duration_in_millis: BIGINT
     stress__rest_duration_in_millis: BIGINT
@@ -589,58 +269,53 @@
     heart_rate__max_value: BIGINT
     heart_rate__resting_value: BIGINT
     calories__burned_resting: BIGINT
+    calories__burned_active: BIGINT
+    calories__burned_total: BIGINT
+    calories__consumed_goal: BIGINT
+    calories__consumed_remaining: BIGINT
+    movement__floors_descended__value: BIGINT
+    movement__floors_descended__distance_in_meters: DOUBLE
     movement__floors_ascended__goal: BIGINT
+    movement__floors_ascended__value: BIGINT
+    movement__floors_ascended__distance_in_meters: DOUBLE
     movement__steps__goal: BIGINT
     movement__steps__value: BIGINT
     movement__steps__distance_in_meters: DOUBLE
-    pulse_ox__avg_altitude_in_meters: DOUBLE
-    respiration__avg_value: BIGINT
-    respiration__max_value: BIGINT
-    respiration__min_value: BIGINT
-    respiration__latest_value: BIGINT
-    respiration__latest_timestamp_gmt: TIMESTAMPTZ
-    body_battery__min_value: BIGINT
-    body_battery__max_value: BIGINT
-    body_battery__latest_value: BIGINT
-    hydration__goal_in_ml: BIGINT
-    hydration__goal_in_fractional_ml: DOUBLE
-    hydration__consumed_in_ml: BIGINT
-    hydration__consumed_in_fractional_ml: DOUBLE
+    wellness_chronology__start_timestamp_gmt: TIMESTAMPTZ
+    wellness_chronology__start_timestamp_local: TIMESTAMPTZ
+    wellness_chronology__end_timestamp_gmt: TIMESTAMPTZ
+    wellness_chronology__end_timestamp_local: TIMESTAMPTZ
+    wellness_chronology__total_duration_in_millis: BIGINT
+    _dlt_load_id: TEXT
+    _dlt_id: TEXT
     pulse_ox__avg_value: BIGINT
     pulse_ox__min_value: BIGINT
     pulse_ox__latest_value: BIGINT
     pulse_ox__latest_timestamp_gmt: TIMESTAMPTZ
     pulse_ox__latest_timestamp_local: TIMESTAMPTZ
-    calories__consumed_goal: BIGINT
     calories__consumed_value: BIGINT
-    respiration__algorithm_version: BIGINT
-    body_battery__end_of_day_dynamic_feedback_event__event_timestamp_gmt: 
-      TIMESTAMPTZ
-    body_battery__end_of_day_dynamic_feedback_event__body_battery_level: TEXT
-    body_battery__end_of_day_dynamic_feedback_event__feedback_short_type: TEXT
-    body_battery__end_of_day_dynamic_feedback_event__feedback_long_type: TEXT
-    body_battery__dynamic_feedback_event__event_timestamp_gmt: TIMESTAMPTZ
-    body_battery__dynamic_feedback_event__body_battery_level: TEXT
-    body_battery__dynamic_feedback_event__feedback_short_type: TEXT
-    body_battery__dynamic_feedback_event__feedback_long_type: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."hrv"'
+- name: '"health"."bronze_garmin"."hrv"'
   columns:
     calendar_date: TEXT
+    weekly_avg: BIGINT
     last_night_avg: BIGINT
     last_night5_min_high: BIGINT
     status: TEXT
     feedback_phrase: TEXT
     create_time_stamp: TIMESTAMPTZ
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
-    weekly_avg: BIGINT
     baseline__low_upper: BIGINT
     baseline__balanced_low: BIGINT
     baseline__balanced_upper: BIGINT
     baseline__marker_value: DOUBLE
+    _dlt_load_id: TEXT
+    _dlt_id: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."sleep"'
+- name: '"health"."bronze_garmin"."sleep"'
   columns:
     id: BIGINT
     user_profile_pk: BIGINT
@@ -653,8 +328,6 @@
     sleep_end_timestamp_gmt: BIGINT
     sleep_start_timestamp_local: BIGINT
     sleep_end_timestamp_local: BIGINT
-    auto_sleep_start_timestamp_gmt: BIGINT
-    auto_sleep_end_timestamp_gmt: BIGINT
     unmeasurable_sleep_seconds: BIGINT
     deep_sleep_seconds: BIGINT
     light_sleep_seconds: BIGINT
@@ -662,8 +335,6 @@
     awake_sleep_seconds: BIGINT
     device_rem_capable: BOOLEAN
     retro: BOOLEAN
-    _dlt_load_id: TEXT
-    _dlt_id: TEXT
     sleep_from_device: BOOLEAN
     average_respiration_value: DOUBLE
     lowest_respiration_value: DOUBLE
@@ -671,45 +342,11 @@
     awake_count: BIGINT
     avg_sleep_stress: DOUBLE
     age_group: TEXT
+    avg_heart_rate: DOUBLE
     sleep_score_feedback: TEXT
     sleep_score_insight: TEXT
+    sleep_score_personalized_insight: TEXT
     sleep_version: BIGINT
-    sleep_scores__deep_percentage__value: BIGINT
-    sleep_scores__deep_percentage__qualifier_key: TEXT
-    sleep_scores__deep_percentage__optimal_start: DOUBLE
-    sleep_scores__deep_percentage__optimal_end: DOUBLE
-    sleep_scores__deep_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__deep_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__light_percentage__value: BIGINT
-    sleep_scores__light_percentage__qualifier_key: TEXT
-    sleep_scores__light_percentage__optimal_start: DOUBLE
-    sleep_scores__light_percentage__optimal_end: DOUBLE
-    sleep_scores__light_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__light_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__restlessness__qualifier_key: TEXT
-    sleep_scores__rem_percentage__value: BIGINT
-    sleep_scores__rem_percentage__qualifier_key: TEXT
-    sleep_scores__rem_percentage__optimal_start: DOUBLE
-    sleep_scores__rem_percentage__optimal_end: DOUBLE
-    sleep_scores__rem_percentage__ideal_start_in_seconds: DOUBLE
-    sleep_scores__rem_percentage__ideal_end_in_seconds: DOUBLE
-    sleep_scores__overall__value: BIGINT
-    sleep_scores__overall__qualifier_key: TEXT
-    sleep_scores__awake_count__qualifier_key: TEXT
-    sleep_scores__awake_count__optimal_start: DOUBLE
-    sleep_scores__awake_count__optimal_end: DOUBLE
-    sleep_scores__stress__qualifier_key: TEXT
-    sleep_scores__stress__optimal_start: DOUBLE
-    sleep_scores__stress__optimal_end: DOUBLE
-    sleep_scores__total_duration__qualifier_key: TEXT
-    sleep_scores__total_duration__optimal_start: DOUBLE
-    sleep_scores__total_duration__optimal_end: DOUBLE
-    sleep_scores__restlessness__optimal_start: DOUBLE
-    sleep_scores__restlessness__optimal_end: DOUBLE
-    average_sp_o2_value: DOUBLE
-    lowest_sp_o2_value: BIGINT
-    highest_sp_o2_value: BIGINT
-    average_sp_o2_hr_sleep: DOUBLE
     next_sleep_need__user_profile_pk: BIGINT
     next_sleep_need__calendar_date: TEXT
     next_sleep_need__device_id: BIGINT
@@ -736,26 +373,70 @@
     sleep_need__nap_adjustment: TEXT
     sleep_need__displayed_for_the_day: BOOLEAN
     sleep_need__preferred_activity_tracker: BOOLEAN
-    sleep_score_personalized_insight: TEXT
-    avg_heart_rate: DOUBLE
+    sleep_scores__deep_percentage__value: BIGINT
+    sleep_scores__deep_percentage__qualifier_key: TEXT
+    sleep_scores__deep_percentage__optimal_start: DOUBLE
+    sleep_scores__deep_percentage__optimal_end: DOUBLE
+    sleep_scores__deep_percentage__ideal_start_in_seconds: DOUBLE
+    sleep_scores__deep_percentage__ideal_end_in_seconds: DOUBLE
+    sleep_scores__light_percentage__value: BIGINT
+    sleep_scores__light_percentage__qualifier_key: TEXT
+    sleep_scores__light_percentage__optimal_start: DOUBLE
+    sleep_scores__light_percentage__optimal_end: DOUBLE
+    sleep_scores__light_percentage__ideal_start_in_seconds: DOUBLE
+    sleep_scores__light_percentage__ideal_end_in_seconds: DOUBLE
+    sleep_scores__restlessness__qualifier_key: TEXT
+    sleep_scores__restlessness__optimal_start: DOUBLE
+    sleep_scores__restlessness__optimal_end: DOUBLE
+    sleep_scores__rem_percentage__value: BIGINT
+    sleep_scores__rem_percentage__qualifier_key: TEXT
+    sleep_scores__rem_percentage__optimal_start: DOUBLE
+    sleep_scores__rem_percentage__optimal_end: DOUBLE
+    sleep_scores__rem_percentage__ideal_start_in_seconds: DOUBLE
+    sleep_scores__rem_percentage__ideal_end_in_seconds: DOUBLE
+    sleep_scores__overall__value: BIGINT
+    sleep_scores__overall__qualifier_key: TEXT
+    sleep_scores__awake_count__qualifier_key: TEXT
+    sleep_scores__awake_count__optimal_start: DOUBLE
+    sleep_scores__awake_count__optimal_end: DOUBLE
+    sleep_scores__stress__qualifier_key: TEXT
+    sleep_scores__stress__optimal_start: DOUBLE
+    sleep_scores__stress__optimal_end: DOUBLE
+    sleep_scores__total_duration__qualifier_key: TEXT
+    sleep_scores__total_duration__optimal_start: DOUBLE
+    sleep_scores__total_duration__optimal_end: DOUBLE
+    _dlt_load_id: TEXT
+    _dlt_id: TEXT
+    auto_sleep_start_timestamp_gmt: BIGINT
+    auto_sleep_end_timestamp_gmt: BIGINT
+    average_sp_o2_value: DOUBLE
+    lowest_sp_o2_value: BIGINT
+    highest_sp_o2_value: BIGINT
+    average_sp_o2_hr_sleep: DOUBLE
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_garmin"."vo2max"'
+- name: '"health"."bronze_garmin"."vo2max"'
   columns:
     running_vo2max: DOUBLE
     cycling_vo2max: DOUBLE
     calendar_date: TEXT
     _dlt_load_id: TEXT
     _dlt_id: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_weather"."activity_areas"'
+- name: '"health"."bronze_weather"."activity_areas"'
   columns:
     activity_id: BIGINT
     latitude: DOUBLE
     longitude: DOUBLE
     _dlt_load_id: TEXT
     _dlt_id: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_weather"."hourly"'
+- name: '"health"."bronze_weather"."hourly"'
   columns:
     temperature_2m: DOUBLE
     apparent_temperature: DOUBLE
@@ -766,8 +447,10 @@
     longitude: DOUBLE
     _dlt_load_id: TEXT
     _dlt_id: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."raw_withings"."measures"'
+- name: '"health"."bronze_withings"."measures"'
   columns:
     weight_kg: DOUBLE
     fat_free_mass_kg: DOUBLE
@@ -780,8 +463,10 @@
     measured_at: TIMESTAMPTZ
     timezone: TEXT
     attrib: BIGINT
+    deviceid: TEXT
     created_at: TIMESTAMPTZ
     _dlt_load_id: TEXT
     _dlt_id: TEXT
-    deviceid: TEXT
+    _landed_file: TEXT
+    _bronze_loaded_at: TIMESTAMPTZ
   gateway: motherduck

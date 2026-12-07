@@ -6,6 +6,11 @@ MODEL (
 );
 
 -- One row per recorded sample of an activity, about one a second. Older watches record fewer metrics.
+WITH latest AS (  -- the latest version of each activity's latest recording: bronze keeps every version received
+  SELECT * FROM bronze_garmin.activity_samples
+  QUALIFY @latest_load(activity_id)
+)
+
 SELECT
   activity_id,
   sample_index,
@@ -35,5 +40,5 @@ SELECT
     - COALESCE(direct_speed, 0) * GREATEST(sum_duration - LAG(sum_duration) OVER w, 1) > 20,
     FALSE
   )                            AS is_gps_jump
-FROM raw_garmin.activity_samples
+FROM latest
 WINDOW w AS (PARTITION BY activity_id ORDER BY sample_index)

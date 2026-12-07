@@ -43,8 +43,9 @@ def new_withings_weigh_ins() -> int:
     from ingest.withings_source import CATEGORY_REAL, MEASURE_URL
 
     try:
-        state = dlt.attach(f"withings_{os.getenv('WAREHOUSE', 'local')}",
-                           pipelines_dir=os.getenv("DLT_PIPELINES_DIR")).state
+        from ingest import landing
+
+        state = dlt.attach(landing.pipeline_name("withings"), pipelines_dir=os.getenv("DLT_PIPELINES_DIR")).state
         last_update = state["sources"]["withings"]["resources"]["measures"]["last_update"]
     except Exception:  # no local load yet (a fresh machine): let the load run and restore its state
         return 1

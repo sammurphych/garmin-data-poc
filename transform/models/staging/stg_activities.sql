@@ -5,6 +5,11 @@ MODEL (
   audits (not_null(columns := (activity_id, start_time_local)), unique_values(columns := (activity_id)))
 );
 
+WITH latest AS (  -- the latest version of each activity: bronze keeps every version received
+  SELECT * FROM bronze_garmin.activities
+  QUALIFY @latest_version(activity_id)
+)
+
 SELECT
   activity_id,
   activity_name,
@@ -24,4 +29,4 @@ SELECT
   activity_training_load              AS training_load,
   aerobic_training_effect,
   anaerobic_training_effect
-FROM raw_garmin.activities
+FROM latest

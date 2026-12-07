@@ -3,3 +3,8 @@ variable "tenancy_ocid" {
   type        = string
 }
 
+
+variable "landing_user_email" {
+  description = "Email for the pipeline's health-landing user: a plus-address of yours, e.g. you+health-landing@gmail.com. Nobody logs in as it."
+  type        = string
+}

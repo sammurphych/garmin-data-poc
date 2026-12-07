@@ -19,3 +19,4 @@ infra/**/.terraform/
 infra/**/terraform.tfstate*
 infra/**/terraform.tfvars
 infra/**/*.tfplan
+landing/
