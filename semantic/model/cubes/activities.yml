@@ -1,6 +1,6 @@
 cubes:
   - name: activities
-    sql_table: marts.fct_activities
+    sql_table: training.fct_activities
     description: One row per recorded Garmin activity.
 
     joins:

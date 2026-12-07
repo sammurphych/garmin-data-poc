@@ -1,5 +1,5 @@
 MODEL (
-  name staging.stg_weather_hourly,
+  name staging.stg_weather__hourly,
   kind VIEW,
   grain (latitude, longitude, time_utc),
   audits (not_null(columns := (latitude, longitude, time_utc)))
@@ -7,8 +7,8 @@ MODEL (
 
 -- Hourly weather for each area activities start in (start point rounded to about 11 km), from Open-Meteo.
 -- Each value is for the hour starting at time_utc.
-WITH latest AS (  -- the latest version of each area and hour: bronze keeps every version received
-  SELECT * FROM bronze_weather.hourly
+WITH latest AS (  -- the latest version of each area and hour: raw keeps every version received
+  SELECT * FROM raw.weather.hourly
   QUALIFY @latest_version(latitude, longitude, time_utc)
 )
 

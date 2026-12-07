@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_activities,
+  name training.fct_activities,
   kind INCREMENTAL_BY_UNIQUE_KEY (
     unique_key activity_id,
     lookback 3
@@ -33,5 +33,5 @@ SELECT
   training_load,
   aerobic_training_effect,
   anaerobic_training_effect
-FROM staging.stg_activities
+FROM staging.stg_garmin__activities
 WHERE activity_date BETWEEN @start_ds AND @end_ds

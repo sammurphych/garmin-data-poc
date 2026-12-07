@@ -1,5 +1,5 @@
 MODEL (
-  name staging.stg_withings_measures,
+  name staging.stg_withings__measures,
   kind VIEW,
   grain grpid,
   audits (
@@ -10,8 +10,8 @@ MODEL (
 );
 
 -- One row per Withings weigh-in. measured_date is the local date of the weigh-in.
-WITH latest AS (  -- the latest version of each weigh-in: bronze keeps every version received
-  SELECT * FROM bronze_withings.measures
+WITH latest AS (  -- the latest version of each weigh-in: raw keeps every version received
+  SELECT * FROM raw.withings.measures
   QUALIFY @latest_version(grpid)
 )
 

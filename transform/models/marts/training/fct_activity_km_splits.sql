@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_activity_km_splits,
+  name training.fct_activity_km_splits,
   kind INCREMENTAL_BY_UNIQUE_KEY (
     unique_key (activity_id, km),
     lookback 3
@@ -15,13 +15,12 @@ MODEL (
 -- One row per kilometre of each run, from the per-second samples. Each sample's change in timer time,
 -- distance and elevation since the previous sample counts towards the kilometre it ends in, so the last
 -- row of a run is usually a partial kilometre (split_km < 1).
-WITH runs AS (
+WITH runs AS (  -- not rides or walks recorded as runs (see intermediate.int_runs)
   SELECT
     activity_id,
     activity_date
-  FROM staging.stg_activities
-  WHERE activity_type ILIKE '%running%'
-    AND activity_date BETWEEN @start_ds AND @end_ds
+  FROM intermediate.int_runs
+  WHERE activity_date BETWEEN @start_ds AND @end_ds
 ),
 
 deltas AS (
@@ -36,7 +35,7 @@ deltas AS (
     s.gap_speed_mps,
     s.cadence_spm,
     s.power_w
-  FROM staging.stg_activity_samples AS s
+  FROM staging.stg_garmin__activity_samples AS s
   INNER JOIN runs AS r USING (activity_id)
   WHERE s.distance_m IS NOT NULL AND s.timer_s IS NOT NULL
   WINDOW w AS (PARTITION BY s.activity_id ORDER BY s.sample_index)

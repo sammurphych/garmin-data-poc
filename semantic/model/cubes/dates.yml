@@ -1,6 +1,6 @@
 cubes:
   - name: dates
-    sql_table: marts.dim_date
+    sql_table: core.dim_date
 
     dimensions:
       - name: calendar_date

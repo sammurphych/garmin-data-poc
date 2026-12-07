@@ -1,12 +1,12 @@
 MODEL (
-  name staging.stg_hrv,
+  name staging.stg_garmin__hrv,
   kind VIEW,
   grain calendar_date,
   audits (not_null(columns := (calendar_date)), unique_values(columns := (calendar_date)))
 );
 
-WITH latest AS (  -- the latest version of each night: bronze keeps every version received
-  SELECT * FROM bronze_garmin.hrv
+WITH latest AS (  -- the latest version of each night: raw keeps every version received
+  SELECT * FROM raw.garmin.hrv
   QUALIFY @latest_version(calendar_date)
 )
 

@@ -1,8 +1,8 @@
-"""Silver's dedupe rules. Bronze keeps every version of a row the sources ever sent (Garmin re-sends the last
+"""Silver's dedupe rules. Raw keeps every version of a row the sources ever sent (Garmin re-sends the last
 few days on every load); the staging models keep the latest, as dlt's merge used to.
 
-    SELECT * FROM bronze_garmin.sleep QUALIFY @latest_version(calendar_date)
-    SELECT * FROM bronze_garmin.activity_samples QUALIFY @latest_load(activity_id)
+    SELECT * FROM raw.garmin.sleep QUALIFY @latest_version(calendar_date)
+    SELECT * FROM raw.garmin.activity_samples QUALIFY @latest_load(activity_id)
 """
 
 from sqlglot import exp

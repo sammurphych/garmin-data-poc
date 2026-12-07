@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_activity_quality,
+  name intermediate.int_activities_classified,
   kind INCREMENTAL_BY_UNIQUE_KEY (
     unique_key activity_id,
     lookback 3
@@ -14,8 +14,8 @@ MODEL (
 );
 
 -- One row per activity with a recording and at least 1 km: what the recording says it really was, and how
--- far its GPS can be trusted. Best efforts leave out activities that weren't runs and stretches with a GPS
--- jump; the dashboards' Data quality page lists the rest.
+-- far its GPS can be trusted. intermediate.int_runs uses it to decide which activities are runs, and
+-- training.fct_activity_quality shows it on the dashboards' Data quality page.
 --
 -- Likely type, from the recording while moving (faster than 1 m/s):
 -- - since 2018 the watch records cadence, and a run's median is 150+ steps a minute; under 130 it was a
@@ -31,7 +31,7 @@ WITH activities AS (
     activity_type,
     distance_km,
     duration_minutes
-  FROM staging.stg_activities
+  FROM staging.stg_garmin__activities
   WHERE distance_km >= 1
     AND activity_date BETWEEN @start_ds AND @end_ds
 ),
@@ -45,7 +45,7 @@ recordings AS (
     COUNT(*) FILTER (WHERE s.is_gps_jump)                AS gps_jumps,
     COUNT(*) FILTER (WHERE s.speed_mps > 8)              AS vehicle_speed_samples,
     COUNT(*)                                             AS samples
-  FROM staging.stg_activity_samples AS s
+  FROM staging.stg_garmin__activity_samples AS s
   INNER JOIN activities USING (activity_id)
   GROUP BY s.activity_id
 ),

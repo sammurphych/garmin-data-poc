@@ -5,7 +5,7 @@
 
 Each source is its own dlt pipeline, writing each load's rows as new Parquet files under <source>/ in the
 landing zone. Every resource is appended, never merged: a row Garmin sends again is a new copy, and the
-staging models keep the latest. ingest/load_bronze.py then appends the new files to bronze_<source> in the
+staging models keep the latest. ingest/load_raw.py then appends the new files to raw.<source> in the
 warehouse.
 """
 
@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _run(source_name: str, source):
     for resource in source.resources.values():
-        resource.apply_hints(write_disposition="append")  # bronze keeps every version; staging dedupes
+        resource.apply_hints(write_disposition="append")  # raw keeps every version; staging dedupes
     pipeline = dlt.pipeline(
         pipeline_name=landing.pipeline_name(source_name),
         destination=landing.destination(),
@@ -70,11 +70,11 @@ def run_weather():
     from ingest.weather_source import weather_source
 
     with _warehouse() as con:
-        # Each activity's latest version in bronze, as staging.stg_activities picks it.
+        # Each activity's latest version in raw, as staging.stg_garmin__activities picks it.
         starts = con.execute("""
             SELECT activity_id, start_latitude, start_longitude, CAST(CAST(start_time_gmt AS TIMESTAMP) AS DATE)
             FROM (
-                SELECT * FROM bronze_garmin.activities
+                SELECT * FROM raw.garmin.activities
                 QUALIFY ROW_NUMBER() OVER (PARTITION BY activity_id ORDER BY _dlt_load_id DESC, _landed_file DESC) = 1
             )
             WHERE start_latitude IS NOT NULL AND start_longitude IS NOT NULL

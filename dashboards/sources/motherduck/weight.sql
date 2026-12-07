@@ -1,1 +1,1 @@
-select * from health.marts.fct_weight_daily order by calendar_date
+select * from health.body.fct_weight_daily order by calendar_date

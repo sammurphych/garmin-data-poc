@@ -1,12 +1,12 @@
 MODEL (
-  name staging.stg_daily_summary,
+  name staging.stg_garmin__daily_summaries,
   kind VIEW,
   grain calendar_date,
   audits (not_null(columns := (calendar_date)), unique_values(columns := (calendar_date)))
 );
 
-WITH latest AS (  -- the latest version of each day: bronze keeps every version received
-  SELECT * FROM bronze_garmin.daily_summaries
+WITH latest AS (  -- the latest version of each day: raw keeps every version received
+  SELECT * FROM raw.garmin.daily_summaries
   QUALIFY @latest_version(calendar_date)
 )
 

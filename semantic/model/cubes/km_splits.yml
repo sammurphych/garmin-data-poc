@@ -1,6 +1,6 @@
 cubes:
   - name: km_splits
-    sql_table: marts.fct_activity_km_splits
+    sql_table: training.fct_activity_km_splits
     description: One row per kilometre of each run, from the per-second recording. The last row of a run is usually a partial kilometre.
 
     joins:

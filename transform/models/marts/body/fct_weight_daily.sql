@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_weight_daily,
+  name body.fct_weight_daily,
   kind FULL,  -- a few weigh-ins a day at most, so rebuilding is cheap
   cron '@daily',
   grain calendar_date,
@@ -22,7 +22,7 @@ WITH daily AS (
     ARG_MAX(bone_mass_kg, measured_at) FILTER (WHERE bone_mass_kg IS NOT NULL)     AS bone_mass_kg,
     ARG_MAX(hydration_kg, measured_at) FILTER (WHERE hydration_kg IS NOT NULL)     AS hydration_kg,
     COUNT(*)                                                                       AS weigh_ins
-  FROM staging.stg_withings_measures
+  FROM staging.stg_withings__measures
   GROUP BY measured_date
 )
 

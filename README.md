@@ -19,15 +19,15 @@ flowchart LR
   end
   subgraph vm [Oracle Cloud VM: Airflow 3 in Docker]
     C{{new activity or<br/>weigh-in? every 30 min}} --> L[dlt loads]
-    B[bronze load] --> T[SQLMesh<br/>staging to marts]
+    B[raw load] --> T[SQLMesh<br/>staging, intermediate, marts]
   end
   G & W --> C
   M --> L
   L --> LZ[(Oracle Object Storage<br/>landing: Parquet files)]
   LZ --> B
-  B --> BR[(MotherDuck<br/>bronze, append-only)]
+  B --> BR[(MotherDuck raw<br/>by source, append-only)]
   BR --> T
-  T --> MARTS[(MotherDuck<br/>silver and gold)]
+  T --> MARTS[(MotherDuck health<br/>marts by domain)]
   MARTS --> EV[Evidence dashboards<br/>on Netlify]
   MARTS --> CU[Cube semantic layer<br/>on Render]
   CU --> MCP[MCP server] --> CL[Claude]
@@ -37,7 +37,7 @@ flowchart LR
 |---|---|---|
 | [dlt](https://dlthub.com) | loads Garmin, Withings and Open-Meteo, incrementally, as Parquet files in the landing bucket | the Airflow server |
 | [Oracle Object Storage](https://www.oracle.com/cloud/storage/object-storage/) | the landing zone: every file any load wrote, kept for good (versioned; the pipeline's key can't delete) | Oracle Always Free (20 GB) |
-| [MotherDuck](https://motherduck.com) | the warehouse (DuckDB in the cloud): append-only bronze, then staging and marts | MotherDuck free plan |
+| [MotherDuck](https://motherduck.com) | the warehouse (DuckDB in the cloud): a `raw` database (append-only, by source) and a `health` database (staging, intermediate, marts by domain) | MotherDuck free plan |
 | [SQLMesh](https://sqlmesh.com) | models raw data into marts: daily health, activities, km splits, best efforts, weather per run; audits and linting | the Airflow server; state in [Neon](https://neon.tech) Postgres |
 | [Airflow 3](https://airflow.apache.org) | runs the loads when new data arrives, then the models | Oracle Cloud Always Free VM |
 | [Evidence](https://evidence.dev) | the dashboards, built as a static site | Netlify |
@@ -48,11 +48,11 @@ flowchart LR
 
 ## Problems worth a look
 
-- **Nothing the sources sent is lost.** Landing → bronze → silver → gold: each load lands as new Parquet files in a bucket, then is appended untouched to bronze tables in MotherDuck, so when Garmin rescores a night or re-syncs a day, both versions are kept. Staging keeps the latest version of each row, the job a merge would otherwise do. The landing bucket is versioned and the pipeline's key can't delete, so append-only is a permission, not a convention. ([Medallion layers](#medallion-layers))
+- **Nothing the sources sent is lost.** Landing → raw → staging → marts: each load lands as new Parquet files in a bucket, then is appended untouched to a `raw` database in MotherDuck, so when Garmin rescores a night or re-syncs a day, both versions are kept. Staging keeps the latest version of each row, the job a merge would otherwise do. The landing bucket is versioned and the pipeline's key can't delete, so append-only is a permission, not a convention. ([Warehouse layers](#warehouse-layers))
 - **Runs, not cron.** Garmin can't notify anyone of a new activity, so Airflow asks every 30 minutes with one small API call that never touches the warehouse, and loads only when something is new. The loads hand over to the models through Airflow Assets, and SQLMesh's `allow_partials` processes today so far, so a run is in the dashboards' data within the hour. ([`airflow/dags/`](airflow/dags/), [`ingest/changes.py`](ingest/changes.py))
 - **A token that rotates on every login.** Withings issues a new refresh token each time one is used. It lives in one Postgres row, locked during a refresh so two runs can't spend the same token, and the 3-hour access token is reused, which cuts logins from 48 a day to about 8. ([`ingest/withings_auth.py`](ingest/withings_auth.py))
-- **Catching bad data.** SQLMesh audits stop a run on impossible values; flags in the models mark the plausible-but-suspect: an activity recorded as a run whose cadence says ride or walk, GPS jumps, a guest on the scale. A daily Airflow check sends each new flag to the phone, and best efforts skip the bad stretches. ([`fct_activity_quality`](transform/models/marts/fct_activity_quality.sql), [`data_checks.py`](transform/data_checks.py))
-- **Splits without a splits API.** The Personal API has no splits or laps, so km splits and best efforts (fastest 1 km, mile, 5 km to marathon *within* any run) are calculated from each run's per-second recording. Since 2025 they match Garmin's own figures to 0.1 s. ([`transform/models/marts/`](transform/models/marts/))
+- **Catching bad data.** SQLMesh audits stop a run on impossible values; flags in the models mark the plausible-but-suspect: an activity recorded as a run whose cadence says ride or walk, GPS jumps, a guest on the scale. A daily Airflow check sends each new flag to the phone, and best efforts skip the bad stretches. ([`int_activities_classified`](transform/models/intermediate/training/int_activities_classified.sql), [`data_checks.py`](transform/data_checks.py))
+- **Splits without a splits API.** The Personal API has no splits or laps, so km splits and best efforts (fastest 1 km, mile, 5 km to marathon *within* any run) are calculated from each run's per-second recording. Since 2025 they match Garmin's own figures to 0.1 s. ([`transform/models/marts/training/`](transform/models/marts/training/))
 - **Flaky upstream.** Garmin sometimes answers 504 for a recording. That activity is skipped, remembered in dlt's state and fetched again on the next runs, rather than failing the whole load. ([`ingest/garmin_source.py`](ingest/garmin_source.py))
 - **Staying free.** Netlify builds cost credits, so the dashboards rebuild on Mondays and Thursdays and skip a build that starts late. Airflow fits a 6 GB ARM VM with one web worker and swap. Its UI is reachable only through an SSH tunnel, so the only open port is SSH.
 - **Privacy.** Open-Meteo only ever receives a run's start point rounded to about 11 km, never the route; GPS isn't loaded at all.
@@ -60,9 +60,9 @@ flowchart LR
 
 | Path | What it does |
 |---|---|
-| `ingest/` | dlt sources: Garmin Personal API (`daily_summaries`, `activities` with `split_summaries`, `activity_samples`, `sleep`, `hrv`, `vo2max`), Withings (`measures`: weight and body composition) and Open-Meteo (`hourly` weather for the area each activity starts in); `landing.py` and `load_bronze.py` land the files and append them to bronze; `changes.py` has the cheap new-data checks |
+| `ingest/` | dlt sources: Garmin Personal API (`daily_summaries`, `activities` with `split_summaries`, `activity_samples`, `sleep`, `hrv`, `vo2max`), Withings (`measures`: weight and body composition) and Open-Meteo (`hourly` weather for the area each activity starts in); `landing.py` and `load_raw.py` land the files and append them to the `raw` database; `changes.py` has the cheap new-data checks |
 | `transform/` | SQLMesh project (`config.py` picks the gateway: `local` or `motherduck`) |
-| `tests/` | unit tests for the bronze loader: `uv run python -m unittest discover tests` |
+| `tests/` | unit tests for the raw loader: `uv run python -m unittest discover tests` |
 | `airflow/` | the DAGs, a local setup (`setup.sh`, `run.sh`) and the server's Docker Compose stack (`server/`) |
 | `infra/oracle/` | Terraform for the Oracle Cloud network and server |
 | `semantic/` | Cube models and views, Render Dockerfile, MCP servers, local-model chat |
@@ -75,7 +75,7 @@ The rest of this README is how to build it yourself.
 | Secret | Where | Used by |
 |---|---|---|
 | Garmin personal API key | `.env` | dlt |
-| Landing bucket S3 key (a Customer Secret Key of the `health-landing` user) | `.env` | dlt, the bronze loader; MotherDuck holds a copy as a secret to read the bucket |
+| Landing bucket S3 key (a Customer Secret Key of the `health-landing` user) | `.env` | dlt, the raw loader; MotherDuck holds a copy as a secret to read the bucket |
 | MotherDuck token (read/write) | `.env` | dlt, SQLMesh |
 | Netlify build hook URL | `.env` | `rebuild_dashboards` |
 | SQLMesh state database URL (Postgres, e.g. Neon) | `.env` | SQLMesh, Withings token |
@@ -99,20 +99,20 @@ uv sync --all-groups
 **2. Load locally into `./health.duckdb`** (`WAREHOUSE=local`, `LANDING_BUCKET` empty, so files land in the gitignored `landing/` folder):
 ```bash
 uv run python -m ingest.pipeline              # land every source as Parquet files
-uv run python -m ingest.load_bronze           # append the new files to bronze_* in health.duckdb
+uv run python -m ingest.load_raw              # append the new files to raw.duckdb
 uv run dlt pipeline garmin_landing_local schema   # check the real column names
 ```
-The staging SQL assumes dlt's flattened names, such as `heart_rate__resting_value` and `sleep_scores__overall__value`. If a field never appears in your data, dlt won't create that column. Adjust `transform/models/staging/*.sql` to match the schema output.
+The staging SQL assumes dlt's flattened names, such as `heart_rate__resting_value` and `sleep_scores__overall__value`. If a field never appears in your data, dlt won't create that column. Adjust `transform/models/staging/<source>/*.sql` to match the schema output.
 
 **3. SQLMesh:**
 ```bash
 cd transform
-uv run sqlmesh create_external_models   # typed external models for bronze_garmin.*
+uv run sqlmesh create_external_models   # typed external models for raw.garmin.*
 uv run sqlmesh plan                     # apply to prod (backfills from GARMIN_START_DATE)
-uv run sqlmesh fetchdf "select * from marts.fct_daily_health order by 1 desc limit 5"
+uv run sqlmesh fetchdf "select * from wellness.fct_daily_health order by 1 desc limit 5"
 ```
 
-**4. Switch to MotherDuck.** Create a free account and a read/write token, plus a second token for Evidence and Cube. Read-only (Read Scaling) tokens need the Business plan; on the free plan use a separate regular token so you can revoke it on its own. Set `WAREHOUSE=motherduck` and `MOTHERDUCK_TOKEN` in `.env`, and the landing bucket (`LANDING_*`, see [Medallion layers](#medallion-layers)), since MotherDuck can't read files on your laptop. Then run steps 2 and 3 again (`sqlmesh plan` on the motherduck gateway).
+**4. Switch to MotherDuck.** Create a free account and a read/write token, plus a second token for Evidence and Cube. Read-only (Read Scaling) tokens need the Business plan; on the free plan use a separate regular token so you can revoke it on its own. Set `WAREHOUSE=motherduck` and `MOTHERDUCK_TOKEN` in `.env`, and the landing bucket (`LANDING_*`, see [Warehouse layers](#warehouse-layers)), since MotherDuck can't read files on your laptop. Then run steps 2 and 3 again (`sqlmesh plan` on the motherduck gateway).
 
 **5. Orchestration.** Airflow runs the loads and the models; see [Airflow](#airflow) below to run it on the laptop or a server.
 
@@ -165,7 +165,7 @@ How it is locked down:
 - **Read-only.** The server holds `CUBEJS_API_SECRET`, never the MotherDuck token. Its logs record sign-ins and the queries asked, never the data returned.
 - **Sign out everywhere.** Regenerate `MCP_SIGNING_KEY` in Render. That ends every token; reconnect the connector afterwards.
 
-**12. Activity recordings, splits and best efforts.** The `activity_samples` resource loads each activity's per-second recording (time, distance, heart rate, pace, grade-adjusted pace, elevation, cadence, power, running dynamics; GPS is left out). SQLMesh turns runs into `marts.fct_activity_km_splits` (one row per km) and `marts.fct_best_efforts` (fastest 1 km, mile, 5 km, 10 km, half, 30 km and marathon *within* each run), and Garmin's segment totals into `marts.fct_activity_segments`. Cube serves them as the `splits`, `efforts` and `segments` views; VO2max is in `health`.
+**12. Activity recordings, splits and best efforts.** The `activity_samples` resource loads each activity's per-second recording (time, distance, heart rate, pace, grade-adjusted pace, elevation, cadence, power, running dynamics; GPS is left out). SQLMesh turns runs into `training.fct_activity_km_splits` (one row per km) and `training.fct_best_efforts` (fastest 1 km, mile, 5 km, 10 km, half, 30 km and marathon *within* each run), and Garmin's segment totals into `training.fct_activity_segments`. Cube serves them as the `splits`, `efforts` and `segments` views; VO2max is in `health`.
 
 A run fetches at most a year of recordings (about 2 s each), so the first backfill takes about 18 runs. The incremental models only revisit the last 3 days, so load the history **before** adding the models, or older runs never get splits:
 ```bash
@@ -177,7 +177,7 @@ Render redeploys Cube from the push. The Personal API has no splits, laps, heart
 
 If a recording still fails after the request retries (Garmin sometimes answers 504), that activity is skipped, logged as a warning and fetched again at the start of the next runs, for up to 5 runs. Login and other 4xx errors, or more than 5 failures in one run, still fail the run. The Evidence *Running* page shows personal bests, the best each year, pace against the feels-like temperature, and km splits for the latest 100 runs.
 
-**13. Weather.** `ingest/weather_source.py` loads hourly weather from [Open-Meteo](https://open-meteo.com)'s historical API (free for non-commercial use, no key) for the area each activity started in. Open-Meteo only receives the start point rounded to 0.1° (about 11 km), never the route. `marts.fct_activity_weather` has the temperature, feels-like temperature, humidity and wind for each activity, and Cube adds them to the `training` view. Treadmill and gym sessions have no start point, so no weather. The full history is about 500 calls, well within Open-Meteo's 10,000 a day:
+**13. Weather.** `ingest/weather_source.py` loads hourly weather from [Open-Meteo](https://open-meteo.com)'s historical API (free for non-commercial use, no key) for the area each activity started in. Open-Meteo only receives the start point rounded to 0.1° (about 11 km), never the route. `training.fct_activity_weather` has the temperature, feels-like temperature, humidity and wind for each activity, and Cube adds them to the `training` view. Treadmill and gym sessions have no start point, so no weather. The full history is about 500 calls, well within Open-Meteo's 10,000 a day:
 ```bash
 WAREHOUSE=motherduck uv run python -m ingest.pipeline weather
 cd transform && WAREHOUSE=motherduck uv run sqlmesh create_external_models && WAREHOUSE=motherduck uv run sqlmesh plan
@@ -187,11 +187,11 @@ After that every Garmin load is followed by a weather load, which fetches weathe
 **14. Data quality.** Two layers:
 - **SQLMesh audits** stop a run when data is *wrong*: unique keys, not-null columns, value ranges (a resting heart rate between 25 and 120, a weight between 20 and 300 kg), and no best effort faster than 2:11/km, the 1000 m world record, which catches anything the filters below miss. `z_score_non_blocking` on resting heart rate warns about days more than 4 standard deviations from the usual, without stopping the run; on a daily run it only sees the days being processed, so it does most on a full `plan`. SQLMesh's built-in audits include the statistical checks dbt-expectations is known for (`z_score`, `kl_divergence`, `chi_square`, `mean_in_range`, `stddev_in_range`).
 - **Flags** mark data that's real but *suspect*, in the models:
-  - `staging.stg_activity_samples.is_gps_jump`: the distance moved faster than 8 m/s since the previous sample *and* 20 m further than the watch's own speed accounts for. The 2:35 "best 1 km" from New York in 2018 was one of these: one second moved 135 m.
-  - `marts.fct_activity_quality`, one row per activity: the likely real type from the cadence and the watch's speed while moving (run, ride or walk; over 8 m/s for half a minute is a vehicle), `is_type_mismatch` when that disagrees with what was recorded, and `is_gps_suspect` for runs with 3+ jumps.
-  - `marts.fct_weight_daily.is_suspect`: more than 3 kg from the previous weigh-in within a week, or from the day's lowest reading.
+  - `staging.stg_garmin__activity_samples.is_gps_jump`: the distance moved faster than 8 m/s since the previous sample *and* 20 m further than the watch's own speed accounts for. The 2:35 "best 1 km" from New York in 2018 was one of these: one second moved 135 m.
+  - `training.fct_activity_quality`, one row per activity: the likely real type from the cadence and the watch's speed while moving (run, ride or walk; over 8 m/s for half a minute is a vehicle), `is_type_mismatch` when that disagrees with what was recorded, and `is_gps_suspect` for runs with 3+ jumps.
+  - `body.fct_weight_daily.is_suspect`: more than 3 kg from the previous weigh-in within a week, or from the day's lowest reading.
 
-`fct_best_efforts` leaves out activities that weren't runs and any stretch containing a GPS jump or a vehicle's speed, so one bad second doesn't cost a whole run its other efforts. The Evidence *Data quality* page lists every flag. Airflow's `data_checks` DAG (09:00 UTC) runs `transform/data_checks.py` and sends an ntfy notification for each new flag from the last 14 days, and one if Garmin data is more than 2 days behind (the loads failing quietly, or the Personal API key expiring after its year).
+Km splits and best efforts only cover real runs (`intermediate.int_runs`: not rides or walks recorded as runs), and `fct_best_efforts` also leaves out any stretch containing a GPS jump or a vehicle's speed, so one bad second doesn't cost a whole run its other efforts. The Evidence *Data quality* page lists every flag. Airflow's `data_checks` DAG (09:00 UTC) runs `transform/data_checks.py` and sends an ntfy notification for each new flag from the last 14 days, and one if Garmin data is more than 2 days behind (the loads failing quietly, or the Personal API key expiring after its year).
 
 **SQL linting.** Two linters, for different things:
 - **SQLMesh's linter** checks correctness against the real tables. It runs on every `sqlmesh plan`, and on its own with `cd transform && uv run sqlmesh lint`. Ambiguous or unknown columns, `SELECT *`, unregistered raw tables and unnamed columns stop the plan; a model without audits is a warning. The rules are in `transform/config.py`.
@@ -199,24 +199,32 @@ After that every Garmin load is followed by a weather load, which fetches weathe
 
 Both run before a commit that changes the models, from `.githooks/pre-commit` (SQLFluff on the staged models only). Turn the hook on once per clone with `git config core.hooksPath .githooks`; skip it for one commit with `git commit --no-verify`.
 
-## Medallion layers
+## Warehouse layers
+
+Two MotherDuck databases: `raw` is what the sources sent, by source and append-only; `health` is what SQLMesh
+builds from it. The layout follows dbt Labs' project structure (staging, intermediate, marts by domain); in
+medallion terms, raw is bronze, staging is silver and the marts are gold.
 
 | Layer | Where | What's in it | Rule |
 |---|---|---|---|
-| Landing | Oracle bucket `health-landing`, `<source>/<table>/<YYYY>/<MM>/<DD>/<load_id>.parquet` | each load's rows exactly as dlt wrote them | files are added, never changed or deleted |
-| Bronze | MotherDuck `bronze_garmin`, `bronze_withings`, `bronze_weather` | every landed file's rows, plus `_landed_file` and `_bronze_loaded_at` | append-only: every version ever sent |
-| Silver | `staging.*` (SQLMesh views) | the latest version of each row, typed and renamed | rebuilt from bronze at any time |
-| Gold | `marts.*` | facts, dimensions and metrics for Cube and the dashboards | rebuilt from silver |
+| Landing | Oracle bucket `health-landing`, `<source>/<table>/<YYYY>/<MM>/<DD>/<load_id>.parquet` | each load's rows exactly as dlt wrote them | files are added, never deleted |
+| Raw | `raw.garmin.*`, `raw.withings.*`, `raw.weather.*` | every landed file's rows, plus `_landed_file` and `_loaded_at` | append-only: every version ever sent |
+| Staging | `health.staging.stg_<source>__<table>`, one per raw table | the latest version of each row, typed and renamed | views, rebuilt from raw at any time |
+| Intermediate | `health.intermediate.int_*` | logic several marts share: what each activity really was (`int_activities_classified`) and which are runs (`int_runs`) | not for the dashboards or Cube |
+| Marts | `health.training.*`, `health.wellness.*`, `health.body.*`, `health.core.dim_date` | facts and dimensions by domain, for Cube and the dashboards | rebuilt from the layers below |
+
+The model files follow the same shape: `transform/models/staging/<source>/`, `intermediate/<domain>/` and
+`marts/<domain>/`.
 
 **Landing.** Every resource is loaded with `write_disposition="append"` to dlt's `filesystem` destination ([`ingest/landing.py`](ingest/landing.py)). dlt writes a marker in `_dlt_loads/` when a load completes, and keeps its own state (how far each resource has loaded) in the bucket too, so any machine carries on where the last stopped.
 
-**Bronze** is the warehouse's untouched copy, loaded like Snowflake's `COPY INTO` ([`ingest/load_bronze.py`](ingest/load_bronze.py)). Each run appends the files of completed loads that aren't yet in the table's manifest, `bronze_<source>._loaded_files`, in one transaction with it, so a rerun loads nothing twice. New fields become new columns. It only ever runs `CREATE`, `ADD COLUMN` and `INSERT`; a unit test fails if it issues anything that changes or removes rows, and `data_checks` alerts if a table ever has fewer rows than its manifest says were appended. Bronze sits outside SQLMesh (as external models), so a plan can never rebuild or drop it.
+**Raw** is the warehouse's untouched copy, loaded like Snowflake's `COPY INTO` ([`ingest/load_raw.py`](ingest/load_raw.py)). Each run appends the files of completed loads that aren't yet in the source's manifest, `raw.<source>._loaded_files`, in one transaction with it, so a rerun loads nothing twice. New fields become new columns. It only ever runs `CREATE`, `ADD COLUMN` and `INSERT`; a unit test fails if it issues anything that changes or removes rows, and `data_checks` alerts if a table ever has fewer rows than its manifest says were appended. Raw sits outside SQLMesh (as external models), so a plan can never rebuild or drop it.
 
-**Silver** keeps the latest version with two macros ([`transform/macros/latest.py`](transform/macros/latest.py)): `@latest_version(key)` for rows (the latest load wins), and `@latest_load(activity_id)` for recordings, which are replaced as a whole. Each staging model dedupes in a `latest` CTE before anything else, so windows such as GPS-jump detection never see two copies of a recording.
+**Staging** keeps the latest version with two macros ([`transform/macros/latest.py`](transform/macros/latest.py)): `@latest_version(key)` for rows (the latest load wins), and `@latest_load(activity_id)` for recordings, which are replaced as a whole. Each staging model dedupes in a `latest` CTE before anything else, so windows such as GPS-jump detection never see two copies of a recording.
 
-**Permissions.** The pipeline has its own Oracle user, `health-landing`, which may only use S3 keys (no console) and may list, read and write objects in this one bucket, never delete them. Writing needs `OBJECT_OVERWRITE` because uploads in parts require it; the bucket is versioned, so an overwrite keeps the old version. A lifecycle rule lets Oracle clear uploads that fail halfway. DuckDB reads the bucket through a secret held both in MotherDuck and in the local session (a query can run in either place); it doesn't write to it, because its multipart uploads fail against Oracle's S3 API.
+**Permissions.** The pipeline has its own Oracle user, `health-landing`, which may only use S3 keys (no console) and may list, read and write objects in this one bucket, never delete them. Writing needs `OBJECT_OVERWRITE` because uploads in parts require it; the bucket is versioned, so an overwrite keeps the old version. A lifecycle rule lets Oracle clear uploads that fail halfway. DuckDB reads the bucket through a secret held both in MotherDuck and in the local session (a query can run in either place); it doesn't write to it, because its multipart uploads fail against Oracle's S3 API. SQLMesh attaches both databases through its `catalogs` setting (`transform/config.py`): with `database` alone it attaches only one.
 
-**Replay.** Bronze can be rebuilt from the bucket: drop a `bronze_<source>` schema and run `uv run python -m ingest.load_bronze <source>`. The history from before bronze existed (7 December 2026) is in `<source>/<table>/backfill/`, a copy of the merged tables at the time, so it holds their latest versions only.
+**Replay.** Raw can be rebuilt from the bucket: drop a `raw.<source>` schema and run `uv run python -m ingest.load_raw <source>`. That's how the `raw` database was first filled, and it matched the earlier copy row for row. The history from before 7 December 2026 is in `<source>/<table>/backfill/`, a copy of the merged tables at the time, so it holds their latest versions only.
 
 ## Airflow
 
@@ -228,14 +236,14 @@ airflow/run.sh dags test garmin_poll   # one run of one DAG in the terminal
 ```
 | DAG | Runs | Does |
 |---|---|---|
-| `garmin_poll` | every 30 min | asks Garmin for the last 3 days' activities (`ingest/changes.py`); only if one is new, lands Garmin and loads it into bronze, then the same for weather |
+| `garmin_poll` | every 30 min | asks Garmin for the last 3 days' activities (`ingest/changes.py`); only if one is new, lands Garmin and loads it into raw, then the same for weather |
 | `garmin_daily` | 07:00 UTC | the same whatever happened, for sleep, HRV, steps and Garmin's corrections |
-| `withings_poll` | every 30 min | asks Withings for weigh-ins changed since the last load; only if there are any, lands Withings and loads it into bronze |
-| `transform` | when `bronze_weather` or `bronze_withings` updates | `sqlmesh run prod --ignore-cron` |
+| `withings_poll` | every 30 min | asks Withings for weigh-ins changed since the last load; only if there are any, lands Withings and loads it into raw |
+| `transform` | when `raw_weather` or `raw_withings` updates | `sqlmesh run prod --ignore-cron` |
 | `rebuild_dashboards` | Mon + Thu 08:00 UTC | Netlify build hook |
-| `data_checks` | 09:00 UTC | phone notifications for new data-quality flags, stale Garmin data and any bronze table that lost rows (step 14) |
+| `data_checks` | 09:00 UTC | phone notifications for new data-quality flags, stale Garmin data and any raw table that lost rows (step 14) |
 
-Each source loads in two tasks, land then bronze, so a failed bronze load retries without calling the API again. The loads hand over to `transform` through Airflow Assets: a bronze task with `outlets=[asset]` records an event when it succeeds, and `transform` is scheduled on those assets. The checks are single API calls that don't touch MotherDuck, so polling costs no warehouse compute. The models have `allow_partials`, so `--ignore-cron` processes today so far and new data reaches the marts within the hour, not after midnight; a plain `sqlmesh run` still only processes finished days. One-slot pools (`garmin_api`, `withings_api`) stop two DAGs loading the same source at once. The Airflow Variable `garmin_seen_activity_ids` holds the activity ids already loaded.
+Each source loads in two tasks, `land_<source>` then `load_raw_<source>`, so a failed raw load retries without calling the API again. The loads hand over to `transform` through Airflow Assets: a raw load task with `outlets=[asset]` records an event when it succeeds, and `transform` is scheduled on those assets. The checks are single API calls that don't touch MotherDuck, so polling costs no warehouse compute. The models have `allow_partials`, so `--ignore-cron` processes today so far and new data reaches the marts within the hour, not after midnight; a plain `sqlmesh run` still only processes finished days. One-slot pools (`garmin_api`, `withings_api`) stop two DAGs loading the same source at once. The Airflow Variable `garmin_seen_activity_ids` holds the activity ids already loaded.
 
 Garmin's Personal API can't notify us of new activities, so `garmin_poll` stays a poll. Withings can call a webhook, but it needs a public URL, and the server only opens SSH, so it polls too.
 
@@ -273,7 +281,7 @@ The state is a local file (`terraform.tfstate`, gitignored, like the tfvars), so
 
 ## Notes and limits
 - The Garmin Personal API is read-only and covers your own data only. Rate limits aren't published, so the client pauses 0.5s between calls. Max ranges are 1 year (daily summaries), 31 days (sleep) and 28 days (HRV, conservative).
-- Every run re-pulls the last 3 days, because Garmin revises recent days. Bronze keeps every copy, staging keeps the latest per natural key, and SQLMesh `lookback 3` reprocesses the same days.
+- Every run re-pulls the last 3 days, because Garmin revises recent days. Raw keeps every copy, staging keeps the latest per natural key, and SQLMesh `lookback 3` reprocesses the same days.
 - SQLMesh state for the motherduck gateway is in Postgres when `SQLMESH_STATE_DB_URL` is set, and in MotherDuck otherwise.
 - Withings rotates its refresh token on every use, so the token lives in one place, `health_app.withings_token` in the SQLMesh state database (Neon), which every run reads and updates. Withings asks for at most one poll per user every 10 minutes.
 - Cube runs on Render's free tier and sleeps after ~15 minutes idle. Its API needs a JWT signed with `CUBEJS_API_SECRET`, which the MCP server creates per request.

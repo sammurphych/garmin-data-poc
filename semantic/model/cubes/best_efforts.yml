@@ -1,6 +1,6 @@
 cubes:
   - name: best_efforts
-    sql_table: marts.fct_best_efforts
+    sql_table: training.fct_best_efforts
     description: >
       The fastest stretch of each standard distance (1 km, 1 mile, 5 km, 10 km, Half marathon, 30 km, Marathon)
       inside each run, from the per-second recording. A long run also has efforts for every shorter distance.

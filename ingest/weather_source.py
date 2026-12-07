@@ -54,7 +54,7 @@ def weather_source(activity_starts: list[tuple[int, float, float, date]]):
     with a location."""
 
     # Which area's weather applies to each activity. Only the rounded point is kept. Only activities not sent
-    # before, or whose area changed, since every row sent is kept in bronze.
+    # before, or whose area changed, since every row sent is kept in raw.
     @dlt.resource(name="activity_areas", primary_key="activity_id", write_disposition="merge",
                   columns={"activity_id": {"data_type": "bigint"}})
     def activity_areas():

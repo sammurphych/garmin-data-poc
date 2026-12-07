@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_activity_segments,
+  name training.fct_activity_segments,
   kind INCREMENTAL_BY_UNIQUE_KEY (
     unique_key (activity_id, segment_type),
     lookback 3
@@ -21,5 +21,5 @@ SELECT
   max_speed_mps,
   elevation_gain_m,
   elevation_loss_m
-FROM staging.stg_activity_segments
+FROM staging.stg_garmin__activity_segments
 WHERE activity_date BETWEEN @start_ds AND @end_ds

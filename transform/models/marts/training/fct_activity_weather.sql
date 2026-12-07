@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_activity_weather,
+  name training.fct_activity_weather,
   kind FULL,  -- one row per activity with a location, so rebuilding is cheap
   cron '@daily',
   grain activity_id,
@@ -17,8 +17,8 @@ WITH activities AS (
     a.start_time_utc + TO_SECONDS(CAST(COALESCE(a.duration_minutes, 0) * 60 AS BIGINT)) AS end_time_utc,
     w.latitude,
     w.longitude
-  FROM staging.stg_activities AS a
-  INNER JOIN staging.stg_activity_weather_areas AS w ON a.activity_id = w.activity_id
+  FROM staging.stg_garmin__activities AS a
+  INNER JOIN staging.stg_weather__activity_areas AS w ON a.activity_id = w.activity_id
 ),
 
 hours AS (
@@ -30,7 +30,7 @@ hours AS (
     h.humidity_pct,
     h.wind_speed_kmh
   FROM activities AS a
-  INNER JOIN staging.stg_weather_hourly AS h
+  INNER JOIN staging.stg_weather__hourly AS h
     ON a.latitude = h.latitude AND a.longitude = h.longitude
       AND h.time_utc BETWEEN DATE_TRUNC('hour', a.start_time_utc) AND a.end_time_utc
 )

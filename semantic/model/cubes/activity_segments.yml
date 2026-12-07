@@ -1,6 +1,6 @@
 cubes:
   - name: activity_segments
-    sql_table: marts.fct_activity_segments
+    sql_table: training.fct_activity_segments
     description: >
       Garmin's per-segment totals of each activity. INTERVAL_WARMUP / INTERVAL_ACTIVE / INTERVAL_RECOVERY /
       INTERVAL_COOLDOWN are the steps of a structured workout; RWD_RUN / RWD_WALK / RWD_STAND are run/walk detection.

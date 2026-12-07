@@ -1,12 +1,12 @@
 MODEL (
-  name staging.stg_activities,
+  name staging.stg_garmin__activities,
   kind VIEW,
   grain activity_id,
   audits (not_null(columns := (activity_id, start_time_local)), unique_values(columns := (activity_id)))
 );
 
-WITH latest AS (  -- the latest version of each activity: bronze keeps every version received
-  SELECT * FROM bronze_garmin.activities
+WITH latest AS (  -- the latest version of each activity: raw keeps every version received
+  SELECT * FROM raw.garmin.activities
   QUALIFY @latest_version(activity_id)
 )
 

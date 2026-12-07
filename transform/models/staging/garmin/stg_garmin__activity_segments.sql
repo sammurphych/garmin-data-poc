@@ -1,5 +1,5 @@
 MODEL (
-  name staging.stg_activity_segments,
+  name staging.stg_garmin__activity_segments,
   kind VIEW,
   grain (activity_id, segment_type),
   audits (
@@ -10,8 +10,8 @@ MODEL (
 
 -- Garmin's splitSummaries: totals per segment type of an activity. INTERVAL_* are the steps of a structured
 -- workout (warm-up, active, recovery, cool-down); RWD_* are run/walk/stand detection.
-WITH activities AS (  -- the latest version of each activity: bronze keeps every version received
-  SELECT * FROM bronze_garmin.activities
+WITH activities AS (  -- the latest version of each activity: raw keeps every version received
+  SELECT * FROM raw.garmin.activities
   QUALIFY @latest_version(activity_id)
 )
 
@@ -26,7 +26,7 @@ SELECT
   ss.max_speed                     AS max_speed_mps,
   ss.total_ascent                  AS elevation_gain_m,
   ss.elevation_loss                AS elevation_loss_m
-FROM bronze_garmin.activities__split_summaries AS ss
+FROM raw.garmin.activities__split_summaries AS ss
 -- A child row belongs to one load's version of its activity, so joining to the latest version keeps only its
 -- latest segments.
 INNER JOIN activities AS a ON ss._dlt_parent_id = a._dlt_id

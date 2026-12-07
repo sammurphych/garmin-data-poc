@@ -1,5 +1,5 @@
 MODEL (
-  name marts.dim_date,
+  name core.dim_date,
   kind FULL,
   cron '@daily',
   grain calendar_date,
@@ -15,7 +15,7 @@ SELECT
   DAYNAME(d)                           AS day_name,
   ISODOW(d) IN (6, 7)                  AS is_weekend
 FROM GENERATE_SERIES(
-    (SELECT CAST(MIN(calendar_date) AS TIMESTAMP) FROM staging.stg_daily_summary),
+    (SELECT CAST(MIN(calendar_date) AS TIMESTAMP) FROM staging.stg_garmin__daily_summaries),
     CAST(CURRENT_DATE AS TIMESTAMP),
     INTERVAL 1 DAY
   ) AS t (d)

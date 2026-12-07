@@ -1,6 +1,6 @@
-# The landing zone: a private bucket the pipeline's raw files land in, as Parquet, before they're loaded into
-# MotherDuck's bronze tables. Files are never changed or deleted, so the bucket is the record of everything
-# the sources ever sent, and bronze can always be rebuilt from it.
+# The landing zone: a private bucket the pipeline's raw files land in, as Parquet, before they're appended to
+# MotherDuck's raw database. Files are never deleted, so the bucket is the record of everything the sources
+# ever sent, and raw can always be rebuilt from it.
 #
 # The pipeline uses its own user, which may list, read and write objects in this bucket but never delete them.
 # Writing needs OBJECT_OVERWRITE as well as OBJECT_CREATE, because uploads in parts (multipart, which DuckDB always

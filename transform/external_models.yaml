@@ -1,4 +1,4 @@
-- name: '"health"."bronze_garmin"."activities"'
+- name: '"raw"."garmin"."activities"'
   columns:
     activity_id: BIGINT
     activity_name: TEXT
@@ -136,9 +136,9 @@
     max_stress: DOUBLE
     fastest_split_21098: DOUBLE
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."activities__split_summaries"'
+- name: '"raw"."garmin"."activities__split_summaries"'
   columns:
     no_of_splits: BIGINT
     total_ascent: DOUBLE
@@ -164,9 +164,9 @@
     num_falls: BIGINT
     _dlt_root_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."activity_samples"'
+- name: '"raw"."garmin"."activity_samples"'
   columns:
     activity_id: BIGINT
     sample_index: BIGINT
@@ -211,9 +211,9 @@
     direct_respiration_rate: DOUBLE
     direct_current_stress: DOUBLE
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."daily_summaries"'
+- name: '"raw"."garmin"."daily_summaries"'
   columns:
     uuid: TEXT
     user_profile_pk: BIGINT
@@ -295,9 +295,9 @@
     pulse_ox__latest_timestamp_local: TIMESTAMPTZ
     calories__consumed_value: BIGINT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."hrv"'
+- name: '"raw"."garmin"."hrv"'
   columns:
     calendar_date: TEXT
     weekly_avg: BIGINT
@@ -313,9 +313,9 @@
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."sleep"'
+- name: '"raw"."garmin"."sleep"'
   columns:
     id: BIGINT
     user_profile_pk: BIGINT
@@ -414,9 +414,9 @@
     highest_sp_o2_value: BIGINT
     average_sp_o2_hr_sleep: DOUBLE
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_garmin"."vo2max"'
+- name: '"raw"."garmin"."vo2max"'
   columns:
     running_vo2max: DOUBLE
     cycling_vo2max: DOUBLE
@@ -424,9 +424,9 @@
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_weather"."activity_areas"'
+- name: '"raw"."weather"."activity_areas"'
   columns:
     activity_id: BIGINT
     latitude: DOUBLE
@@ -434,9 +434,9 @@
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_weather"."hourly"'
+- name: '"raw"."weather"."hourly"'
   columns:
     temperature_2m: DOUBLE
     apparent_temperature: DOUBLE
@@ -448,9 +448,9 @@
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck
-- name: '"health"."bronze_withings"."measures"'
+- name: '"raw"."withings"."measures"'
   columns:
     weight_kg: DOUBLE
     fat_free_mass_kg: DOUBLE
@@ -468,5 +468,5 @@
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT
-    _bronze_loaded_at: TIMESTAMPTZ
+    _loaded_at: TIMESTAMPTZ
   gateway: motherduck

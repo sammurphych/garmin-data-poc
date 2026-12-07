@@ -1,5 +1,5 @@
 MODEL (
-  name marts.agg_weekly_training,
+  name training.agg_weekly_training,
   kind FULL,
   cron '@daily',
   grain (week_start, activity_type),
@@ -15,5 +15,5 @@ SELECT
   ROUND(SUM(elevation_gain_m))                    AS elevation_gain_m,
   ROUND(SUM(training_load), 1)                    AS training_load,
   ROUND(AVG(avg_hr), 1)                           AS avg_hr
-FROM marts.fct_activities
+FROM training.fct_activities
 GROUP BY ALL

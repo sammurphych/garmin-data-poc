@@ -1,6 +1,6 @@
 cubes:
   - name: daily_health
-    sql_table: marts.fct_daily_health
+    sql_table: wellness.fct_daily_health
     description: One row per calendar day of Garmin wellness data (steps, HR, stress, Body Battery, sleep, HRV).
 
     joins:

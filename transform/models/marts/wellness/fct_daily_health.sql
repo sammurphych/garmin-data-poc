@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_daily_health,
+  name wellness.fct_daily_health,
   kind INCREMENTAL_BY_TIME_RANGE (
     time_column calendar_date,
     lookback 3  -- Garmin keeps revising recent days; matches dlt lookback
@@ -41,8 +41,8 @@ SELECT
   h.hrv_status,
   v.running_vo2max,
   v.cycling_vo2max
-FROM staging.stg_daily_summary AS d
-LEFT JOIN staging.stg_sleep AS s USING (calendar_date)
-LEFT JOIN staging.stg_hrv AS h USING (calendar_date)
-LEFT JOIN staging.stg_vo2max AS v USING (calendar_date)
+FROM staging.stg_garmin__daily_summaries AS d
+LEFT JOIN staging.stg_garmin__sleep AS s USING (calendar_date)
+LEFT JOIN staging.stg_garmin__hrv AS h USING (calendar_date)
+LEFT JOIN staging.stg_garmin__vo2max AS v USING (calendar_date)
 WHERE d.calendar_date BETWEEN @start_ds AND @end_ds

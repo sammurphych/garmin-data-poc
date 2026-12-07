@@ -1,4 +1,4 @@
-"""The landing zone: where dlt writes each load's raw files before they're loaded into bronze.
+"""The landing zone: where dlt writes each load's raw files before they're appended to the raw database.
 
 With LANDING_BUCKET set it's that Oracle Object Storage bucket, through Oracle's S3-compatible API
 (infra/oracle/storage.tf). Without it, it's the gitignored landing/ folder in the repo, for working offline
@@ -10,7 +10,7 @@ Layout, per source:
     <source>/_dlt_loads/<source>__<load_id>.jsonl                    written by dlt when a load completes
     <source>/_dlt_pipeline_state/, _dlt_version/, init               dlt's own bookkeeping
 
-Files are never changed or deleted: the pipeline's key may only list, read and create.
+Files are never deleted: the pipeline's key may list, read and write, and the bucket keeps every version.
 """
 
 from __future__ import annotations

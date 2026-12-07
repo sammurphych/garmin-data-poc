@@ -1,5 +1,5 @@
 MODEL (
-  name marts.fct_best_efforts,
+  name training.fct_best_efforts,
   kind INCREMENTAL_BY_UNIQUE_KEY (
     unique_key (activity_id, effort),
     lookback 3
@@ -19,19 +19,16 @@ MODEL (
 -- sample at least that distance further on, and the time between them is scaled to the exact distance.
 --
 -- Left out, or they'd hold the records:
--- - activities recorded as runs that were rides or walks (marts.fct_activity_quality.likely_type)
+-- - activities recorded as runs that were rides or walks (intermediate.int_runs leaves them out)
 -- - stretches with a GPS jump or a vehicle's speed in them (the watch reading over 8 m/s, as on a day out
 --   that included a train): a running count of those samples is the same at both ends of a clean stretch
 WITH runs AS (
   SELECT
-    a.activity_id,
-    a.activity_date,
-    a.distance_km
-  FROM staging.stg_activities AS a
-  LEFT JOIN marts.fct_activity_quality AS q USING (activity_id)
-  WHERE a.activity_type ILIKE '%running%'
-    AND COALESCE(q.likely_type, 'run') = 'run'
-    AND a.activity_date BETWEEN @start_ds AND @end_ds
+    activity_id,
+    activity_date,
+    distance_km
+  FROM intermediate.int_runs
+  WHERE activity_date BETWEEN @start_ds AND @end_ds
 ),
 
 samples AS (
@@ -42,7 +39,7 @@ samples AS (
     COUNT(*) FILTER (WHERE s.is_gps_jump OR s.speed_mps > 8) OVER (
       PARTITION BY s.activity_id ORDER BY s.sample_index
     ) AS jumps_so_far
-  FROM staging.stg_activity_samples AS s
+  FROM staging.stg_garmin__activity_samples AS s
   INNER JOIN runs USING (activity_id)
   WHERE s.distance_m IS NOT NULL AND s.timer_s IS NOT NULL
 ),

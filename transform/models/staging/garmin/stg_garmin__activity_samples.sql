@@ -1,13 +1,13 @@
 MODEL (
-  name staging.stg_activity_samples,
+  name staging.stg_garmin__activity_samples,
   kind VIEW,
   grain (activity_id, sample_index),
   audits (not_null(columns := (activity_id, sample_index)))
 );
 
 -- One row per recorded sample of an activity, about one a second. Older watches record fewer metrics.
-WITH latest AS (  -- the latest version of each activity's latest recording: bronze keeps every version received
-  SELECT * FROM bronze_garmin.activity_samples
+WITH latest AS (  -- the latest version of each activity's latest recording: raw keeps every version received
+  SELECT * FROM raw.garmin.activity_samples
   QUALIFY @latest_load(activity_id)
 )
 

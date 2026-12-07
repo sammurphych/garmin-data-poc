@@ -36,14 +36,23 @@ def postgres_from_url(url: str) -> PostgresConnectionConfig:
     )
 
 
+# Two databases: raw (what the sources sent, loaded by ingest/load_raw.py) and health (what SQLMesh builds).
+# On both gateways health comes first, so it's the default database; locally they're two files.
 gateways = {
-    "local": GatewayConfig(connection=DuckDBConnectionConfig(database=str(REPO_ROOT / "health.duckdb"))),
+    "local": GatewayConfig(connection=DuckDBConnectionConfig(catalogs={
+        "health": str(REPO_ROOT / "health.duckdb"),
+        "raw": str(REPO_ROOT / "raw.duckdb"),
+    })),
 }
 if os.getenv("MOTHERDUCK_TOKEN"):
     state_url = os.getenv("SQLMESH_STATE_DB_URL")
     gateways["motherduck"] = GatewayConfig(
+        # catalogs rather than database: with database alone SQLMesh attaches only that one MotherDuck database.
         connection=MotherDuckConnectionConfig(
-            database=os.getenv("MOTHERDUCK_DATABASE", "health"),
+            catalogs={
+                os.getenv("MOTHERDUCK_DATABASE", "health"): f"md:{os.getenv('MOTHERDUCK_DATABASE', 'health')}",
+                "raw": "md:raw",
+            },
             token=os.environ["MOTHERDUCK_TOKEN"],
         ),
         state_connection=postgres_from_url(state_url) if state_url else None,

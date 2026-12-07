@@ -1,6 +1,6 @@
 cubes:
   - name: weight
-    sql_table: marts.fct_weight_daily
+    sql_table: body.fct_weight_daily
     description: One row per day with a Withings weigh-in; values are that day's last reading. Days without a weigh-in have no row.
 
     joins:
