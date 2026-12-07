@@ -1,5 +1,5 @@
-# Cube Core on Render (render.yaml) over the SQLMesh marts in MotherDuck.
-# Secrets (CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN, CUBEJS_API_SECRET) are Render env vars.
+# Cube Core over the SQLMesh marts in MotherDuck, on the Oracle server (airflow/server/docker-compose.yml) and
+# in CI's Cube check. Secrets (CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN, CUBEJS_API_SECRET) come from the environment.
 FROM cubejs/cube:v1.8.21
 
 # The MotherDuck extension talks gRPC over TLS and looks for root certificates at

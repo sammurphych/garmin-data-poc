@@ -1,0 +1,7 @@
+# Only for images built from the repo root (semantic/Dockerfile.mcp): send just the files it copies, never
+# .env, the DuckDB files or node_modules.
+*
+!pyproject.toml
+!uv.lock
+!semantic/mcp_server.py
+!semantic/mcp_remote.py

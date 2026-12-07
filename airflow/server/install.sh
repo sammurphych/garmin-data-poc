@@ -58,6 +58,14 @@ if command -v firewall-cmd >/dev/null && ! sudo firewall-cmd --list-services | g
   sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload
 fi
 
+# The MCP server's sign-in for claude.ai: the OAuth client, the login password and the token signing key.
+grep -q '^MCP_OAUTH_CLIENT_ID=' .env || cat >> .env <<EOF
+MCP_OAUTH_CLIENT_ID=health-$(openssl rand -hex 8)
+MCP_OAUTH_CLIENT_SECRET=$(openssl rand -hex 32)
+MCP_LOGIN_PASSWORD=$(openssl rand -hex 12)
+MCP_SIGNING_KEY=$(openssl rand -hex 32)
+EOF
+
 # The ntfy.sh topic for failure alerts: a long random name, since anyone who knows it can read it.
 grep -q '^NTFY_TOPIC=' .env || echo "NTFY_TOPIC=health-airflow-$(openssl rand -hex 12)" >> .env
 
@@ -67,10 +75,20 @@ if [ ! -f state/passwords.json ]; then
   chmod 600 state/passwords.json
 fi
 
+./service_env.sh
 $DOCKER compose up -d --build
+
+# Pull-based deploys: every 5 minutes deploy.sh brings the server up to the production branch, which CI moves
+# once a commit on main has passed every check. Logs: journalctl -u health-deploy
+sudo cp health-deploy.timer /etc/systemd/system/
+sed -e "s|@USER@|$USER|" -e "s|@DIR@|$(pwd)|" health-deploy.service | sudo tee /etc/systemd/system/health-deploy.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable --now health-deploy.timer
 echo
 echo "Airflow is starting (the first start builds the pipeline's venv, a few minutes)."
 echo "From the laptop:  ssh -L 8080:localhost:8080 $USER@<this server>   then open http://localhost:8080"
 echo "Login: admin / $(sed 's/.*: "\(.*\)".*/\1/' state/passwords.json)"
 echo "Dashboards (after the first dashboards run):  https://$(sed -n 's/^SITE_ADDRESS=//p' .env)"
+echo "Cube API:  https://cube.$(sed -n 's/^SITE_ADDRESS=//p' .env)/cubejs-api/v1   (CUBE_API_URL on the laptop)"
+echo "claude.ai connector:  https://mcp.$(sed -n 's/^SITE_ADDRESS=//p' .env)/mcp   with the MCP_* values in airflow/server/.env"
 echo "Failure alerts: subscribe to this topic in the ntfy app:  $(sed -n 's/^NTFY_TOPIC=//p' .env)"

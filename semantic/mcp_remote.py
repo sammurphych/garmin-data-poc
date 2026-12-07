@@ -7,7 +7,7 @@ Who gets in:
 - Signing in means typing MCP_LOGIN_PASSWORD. After 5 wrong passwords in 15 minutes the sign-in locks for 15 minutes.
 
 Nothing is stored. The sign-in request, authorization codes and tokens are JWTs signed with MCP_SIGNING_KEY, so they
-survive Render restarting the service, and changing MCP_SIGNING_KEY revokes every token at once. Access tokens last
+survive the container restarting, and changing MCP_SIGNING_KEY revokes every token at once. Access tokens last
 an hour and are bound to this server's /mcp address; refresh tokens last 30 days and rotate on every use.
 
 Run locally:  MCP_PUBLIC_URL=http://localhost:8000 uv run --group mcp python semantic/mcp_remote.py
@@ -51,8 +51,8 @@ import mcp_server  # noqa: E402  (the tools, and .env loading for local runs)
 
 log = logging.getLogger("health-cube.auth")
 
-# Render sets RENDER_EXTERNAL_URL to the service's own https address.
-PUBLIC_URL = (os.getenv("MCP_PUBLIC_URL") or os.environ["RENDER_EXTERNAL_URL"]).rstrip("/")
+# The server's own https address (airflow/server/docker-compose.yml sets it from SITE_ADDRESS).
+PUBLIC_URL = os.environ["MCP_PUBLIC_URL"].rstrip("/")
 RESOURCE_URL = f"{PUBLIC_URL}/mcp"
 CLIENT_ID = os.environ["MCP_OAUTH_CLIENT_ID"]
 CLIENT_SECRET = os.environ["MCP_OAUTH_CLIENT_SECRET"]
@@ -309,7 +309,7 @@ def _note_basic_auth(app):
 
 
 app = _note_basic_auth(server.streamable_http_app(
-    stateless_http=True,  # no sessions to lose when Render puts the service to sleep
+    stateless_http=True,  # no sessions to lose when the container restarts
     json_response=True,
     host="0.0.0.0",
     transport_security=TransportSecuritySettings(

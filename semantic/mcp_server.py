@@ -131,7 +131,7 @@ def query(
     log.info("query %s", json.dumps(q))  # the question, never the rows that come back
 
     # Cube answers "Continue wait" while a query is still being prepared.
-    # A Render instance waking from sleep can take ~60 s, hence the long timeout.
+    # The first query after Cube starts can take a while (it connects to MotherDuck), hence the long timeout.
     for _ in range(30):
         try:
             resp = _cube("POST", "/load", json={"query": q})

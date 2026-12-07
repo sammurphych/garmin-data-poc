@@ -1,0 +1,28 @@
+# When a pull request closes, retire its SQLMesh environment (pr_<number>); the janitor deletes its tables
+# once they expire. Prod isn't touched: ci.yml applies main to prod.
+name: Clean up PR environment
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  invalidate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      WAREHOUSE: motherduck
+      MOTHERDUCK_DATABASE: health
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      SQLMESH_STATE_DB_URL: ${{ secrets.SQLMESH_STATE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run sqlmesh -p transform invalidate "pr_${{ github.event.pull_request.number }}" || echo "No environment to retire"
+      - run: uv run sqlmesh -p transform janitor

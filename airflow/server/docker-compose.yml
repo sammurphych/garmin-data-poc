@@ -1,10 +1,10 @@
 # Airflow on one server: Postgres, the scheduler (which runs tasks itself with the LocalExecutor), the DAG
-# processor, the triggerer and the API server with the UI, plus Caddy serving the dashboards. Started by
-# install.sh, which writes .env here.
+# processor, the triggerer and the API server with the UI; Cube and the MCP server; and Caddy, which serves
+# the dashboards, Cube and the MCP server over HTTPS. Started by install.sh, which writes .env here.
 #
 # The UI is only on the server's own 127.0.0.1:8080; reach it through an SSH tunnel:
 #   ssh -L 8080:localhost:8080 opc@<server>
-# The only ports open to the internet are SSH and Caddy's 80 and 443, which serve static files.
+# The only ports open to the internet are SSH and Caddy's 80 and 443.
 
 x-airflow: &airflow
   build: .
@@ -106,7 +106,7 @@ services:
       init:
         condition: service_completed_successfully
 
-  # The dashboards, over HTTPS. Read-only: it only serves what publish.sh puts in state/www.
+  # The public web, over HTTPS (Caddyfile). It reads the dashboards from state/www and proxies to Cube and MCP.
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -120,6 +120,34 @@ services:
       - ./state/www:/srv/www:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # Cube's semantic layer over the marts (semantic/Dockerfile). Only Caddy reaches it, at cube.<SITE_ADDRESS>.
+  cube:
+    build: ../../semantic
+    image: health-cube
+    restart: unless-stopped
+    env_file: state/cube.env   # written by service_env.sh: the dashboards token and the API secret only
+    environment:
+      CUBEJS_DB_DUCKDB_DATABASE_PATH: md:health
+
+  # The MCP server for claude.ai (semantic/Dockerfile.mcp), at mcp.<SITE_ADDRESS>.
+  mcp:
+    build:
+      context: ../..
+      dockerfile: semantic/Dockerfile.mcp
+    image: health-mcp
+    restart: unless-stopped
+    env_file: state/mcp.env    # the Cube API secret, to sign its queries
+    environment:
+      CUBE_API_URL: http://cube:4000/cubejs-api/v1
+      MCP_PUBLIC_URL: https://mcp.${SITE_ADDRESS}
+      # Generated once by install.sh. Changing MCP_SIGNING_KEY signs claude.ai out (revokes every token).
+      MCP_OAUTH_CLIENT_ID: ${MCP_OAUTH_CLIENT_ID:?install.sh sets it}
+      MCP_OAUTH_CLIENT_SECRET: ${MCP_OAUTH_CLIENT_SECRET:?install.sh sets it}
+      MCP_LOGIN_PASSWORD: ${MCP_LOGIN_PASSWORD:?install.sh sets it}
+      MCP_SIGNING_KEY: ${MCP_SIGNING_KEY:?install.sh sets it}
+    depends_on:
+      - cube
 
 volumes:
   postgres:

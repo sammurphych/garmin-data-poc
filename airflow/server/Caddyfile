@@ -1,17 +1,37 @@
-# Serves the Evidence dashboards that dashboards/publish.sh builds, over HTTPS. SITE_ADDRESS is the server's
-# hostname (install.sh sets <ip with dashes>.sslip.io); Caddy gets and renews its Let's Encrypt certificate.
-{$SITE_ADDRESS} {
-	root * /srv/www/current
-	encode gzip
-	file_server
+# The server's public web: the Evidence dashboards (built by dashboards/publish.sh), Cube's API and the MCP
+# server for claude.ai, each on HTTPS. SITE_ADDRESS is the server's hostname (install.sh sets
+# <ip with dashes>.sslip.io, and sslip.io resolves any name under it to the same IP); Caddy gets and renews a
+# Let's Encrypt certificate for each name.
+
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+}
+
+{$SITE_ADDRESS} {
+	import security_headers
+	root * /srv/www/current
+	encode gzip
+	file_server
 	handle_errors 404 {
 		rewrite * /404.html
 		file_server
 	}
+}
+
+# Cube's REST API, for the MCP server on the laptop (Claude Code). Every request needs a JWT signed with
+# CUBEJS_API_SECRET; the Playground is off (CUBEJS_DEV_MODE=false).
+cube.{$SITE_ADDRESS} {
+	import security_headers
+	reverse_proxy cube:4000
+}
+
+# The MCP server for claude.ai, behind its own OAuth sign-in (semantic/mcp_remote.py).
+mcp.{$SITE_ADDRESS} {
+	import security_headers
+	reverse_proxy mcp:8000
 }

@@ -12,7 +12,7 @@ cubes:
 
     dimensions:
       - name: segment_key
-        sql: "activity_id || '-' || segment_type"
+        sql: "{CUBE}.activity_id || '-' || {CUBE}.segment_type"
         type: string
         primary_key: true
       - name: segment_type

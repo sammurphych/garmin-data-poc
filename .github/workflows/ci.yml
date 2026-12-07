@@ -1,0 +1,219 @@
+# CI and CD for the whole repo. Each job runs only when its part of the repo changed (the `changes` job).
+#
+# On a pull request: the checks, and SQLMesh's bot builds the changed models (and everything downstream) in
+# the environment pr_<number>, so Cube and the dashboards are checked against the PR's models, not prod's.
+# On a push to main: the same checks, then SQLMesh applies the models to prod (reusing what the PR built),
+# and once everything has passed, the `production` branch moves to the commit. The Oracle server deploys
+# from that branch by itself every 5 minutes (airflow/server/deploy.sh): Airflow, Cube, the MCP server and
+# the dashboards.
+#
+# Secrets (Settings > Secrets and variables > Actions): MOTHERDUCK_TOKEN and SQLMESH_STATE_DB_URL for
+# SQLMesh, MOTHERDUCK_READ_TOKEN (the dashboards token) for the Cube and dashboards checks. Pull requests
+# from forks get no secrets, so their warehouse jobs are skipped.
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  WAREHOUSE: motherduck
+  MOTHERDUCK_DATABASE: health
+  GARMIN_START_DATE: "2009-12-01" # as in .env: it's part of the models' definitions
+  # Forks' pull requests can't read the secrets
+  HAS_SECRETS: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      python: ${{ steps.filter.outputs.python }}
+      airflow: ${{ steps.filter.outputs.airflow }}
+      transform: ${{ steps.filter.outputs.transform }}
+      semantic: ${{ steps.filter.outputs.semantic }}
+      dashboards: ${{ steps.filter.outputs.dashboards }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ci: &ci
+              - .github/workflows/**
+            python:
+              - *ci
+              - ingest/**
+              - tests/**
+              - pyproject.toml
+              - uv.lock
+            airflow:
+              - *ci
+              - airflow/**
+            transform:
+              - *ci
+              - transform/**
+              - pyproject.toml
+              - uv.lock
+            semantic:
+              - *ci
+              - semantic/**
+            dashboards:
+              - *ci
+              - dashboards/**
+            infra:
+              - *ci
+              - infra/**
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - name: Unit tests
+        run: uv run python -m unittest discover tests
+
+  airflow:
+    needs: changes
+    if: needs.changes.outputs.airflow == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Airflow against its constraints, as airflow/setup.sh does
+        run: |
+          curl -fsSL -o constraints.txt https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt
+          uv venv --python 3.12 af
+          uv pip install --python af "apache-airflow==3.3.2" --constraint constraints.txt
+      - name: Every DAG imports
+        run: AIRFLOW_HOME="$RUNNER_TEMP/airflow" af/bin/python airflow/check_dags.py
+
+  transform:
+    needs: changes
+    if: needs.changes.outputs.transform == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write # the bot's checks on the PR
+      pull-requests: write # its comment with the plan
+      issues: write
+    # One prod deploy at a time; a PR's runs replace each other.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'sqlmesh-prod' || format('sqlmesh-pr-{0}', github.event.pull_request.number) }}
+    env:
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      SQLMESH_STATE_DB_URL: ${{ secrets.SQLMESH_STATE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --group ci
+      - name: SQLFluff
+        run: uv run python transform/lint_sql.py
+      - name: SQLMesh bot (lint, unit tests, PR environment, prod plan preview)
+        if: github.event_name == 'pull_request' && env.HAS_SECRETS == 'true'
+        run: uv run sqlmesh_cicd -p transform github --token "${{ secrets.GITHUB_TOKEN }}" run-all
+      - name: Apply to prod
+        if: github.event_name == 'push'
+        run: |
+          uv run sqlmesh -p transform plan --auto-apply --no-prompts
+          uv run sqlmesh -p transform janitor
+
+  cube:
+    needs: [changes, transform]
+    if: >-
+      !failure() && !cancelled() && (needs.changes.outputs.semantic == 'true' || needs.changes.outputs.transform == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Point the cubes at the PR's SQLMesh environment
+        if: github.event_name == 'pull_request' && needs.changes.outputs.transform == 'true'
+        run: |
+          sed -i -E "s/^(\s*sql_table: )(\w+)\./\1\2__pr_${{ github.event.pull_request.number }}./" semantic/model/cubes/*.yml
+      - name: Start Cube
+        if: env.HAS_SECRETS == 'true'
+        env:
+          MOTHERDUCK_READ_TOKEN: ${{ secrets.MOTHERDUCK_READ_TOKEN }}
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          echo "CUBEJS_API_SECRET=$secret" >> "$GITHUB_ENV"
+          docker build -q -t health-cube semantic
+          docker run -d --name cube -p 4000:4000 \
+            -e CUBEJS_API_SECRET="$secret" -e CUBEJS_DB_DUCKDB_DATABASE_PATH=md:health \
+            -e CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN="$MOTHERDUCK_READ_TOKEN" -e motherduck_token="$MOTHERDUCK_READ_TOKEN" \
+            health-cube
+      - name: Query every cube and view
+        if: env.HAS_SECRETS == 'true'
+        run: uv run --no-project --with httpx --with pyjwt python semantic/check_cube.py http://localhost:4000
+      - name: Cube's log
+        if: failure()
+        run: docker logs cube | tail -100
+
+  dashboards:
+    needs: [changes, transform]
+    if: >-
+      !failure() && !cancelled() && (needs.changes.outputs.dashboards == 'true' || needs.changes.outputs.transform == 'true')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboards
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboards/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Point the sources at the PR's SQLMesh environment
+        if: github.event_name == 'pull_request' && needs.changes.outputs.transform == 'true'
+        run: |
+          sed -i -E "s/\b(training|wellness|body|core)\./\1__pr_${{ github.event.pull_request.number }}./g" sources/motherduck/*.sql
+      - name: Build the site (every source query and page)
+        if: env.HAS_SECRETS == 'true'
+        env:
+          EVIDENCE_SOURCE__motherduck__token: ${{ secrets.MOTHERDUCK_READ_TOKEN }}
+        run: npm run sources && npm run build
+
+  terraform:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive infra
+      - run: terraform -chdir=infra/oracle init -backend=false -input=false
+      - run: terraform -chdir=infra/oracle validate
+
+  # Applying Terraform stays manual (a bad apply could replace the server); everything else deploys from here.
+  release:
+    needs: [changes, python, airflow, transform, cube, dashboards, terraform]
+    if: github.event_name == 'push' && !failure() && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move the production branch to this commit (the server deploys it)
+        run: git push origin "$GITHUB_SHA:refs/heads/production"

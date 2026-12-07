@@ -12,7 +12,7 @@ cubes:
 
     dimensions:
       - name: effort_key
-        sql: "activity_id || '-' || effort"
+        sql: "{CUBE}.activity_id || '-' || {CUBE}.effort"
         type: string
         primary_key: true
       - name: effort

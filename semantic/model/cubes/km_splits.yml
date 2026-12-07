@@ -10,7 +10,7 @@ cubes:
 
     dimensions:
       - name: split_key
-        sql: "activity_id || '-' || km"
+        sql: "{CUBE}.activity_id || '-' || {CUBE}.km"
         type: string
         primary_key: true
       - name: km

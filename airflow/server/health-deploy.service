@@ -1,0 +1,10 @@
+# Runs deploy.sh once; health-deploy.timer starts it every 5 minutes. install.sh fills in @USER@ and @DIR@.
+[Unit]
+Description=Deploy the health pipeline from the production branch
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/deploy.sh

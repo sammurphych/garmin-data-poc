@@ -12,7 +12,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import load_dotenv
-from sqlmesh.core.config import Config, GatewayConfig, LinterConfig, ModelDefaultsConfig
+from sqlmesh.core.config import CategorizerConfig, Config, GatewayConfig, LinterConfig, ModelDefaultsConfig
+from sqlmesh.integrations.github.cicd.config import GithubCICDBotConfig
 from sqlmesh.core.config.connection import (
     DuckDBConnectionConfig,
     MotherDuckConnectionConfig,
@@ -79,5 +80,16 @@ config = Config(
             "noselectstar",
         ],
         warn_rules=["nomissingaudits"],
+    ),
+    # The GitHub Actions bot (.github/workflows/ci.yml). On a pull request it lints, runs the unit tests, builds
+    # the changed models and everything downstream of them in the environment pr_<number> (reusing prod's
+    # tables for the rest), and posts the prod plan it would make. It doesn't deploy: the workflow runs
+    # `sqlmesh plan` on main after the merge, which reuses what the PR built. pr_include_unmodified puts every
+    # model in the PR environment, so Cube and the dashboards can be checked against it.
+    # skip_pr_backfill=False builds the changed models' data (the bot's default only creates empty tables), and
+    # changes are categorized as breaking or not the same way `sqlmesh plan` does it.
+    cicd_bot=GithubCICDBotConfig(
+        prod_branch_name="main", pr_environment_name="pr", pr_include_unmodified=True,
+        skip_pr_backfill=False, auto_categorize_changes=CategorizerConfig(),
     ),
 )
