@@ -42,7 +42,7 @@ resource "oci_core_instance" "instance" {
   }
 
   metadata = {
-    ssh_authorized_keys = trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))
+    ssh_authorized_keys = var.ssh_public_key
   }
 
   lifecycle {

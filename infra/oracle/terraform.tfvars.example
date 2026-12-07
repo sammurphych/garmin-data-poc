@@ -1,3 +1,4 @@
 # Copy to terraform.tfvars (gitignored). The tenancy OCID is "tenancy=" in ~/.oci/config.
 tenancy_ocid = "ocid1.tenancy.oc1..aaaa..."
 landing_user_email = "you+health-landing@example.com"
+ssh_public_key     = "ssh-ed25519 AAAA... you@laptop" # cat ~/.ssh/id_ed25519.pub
