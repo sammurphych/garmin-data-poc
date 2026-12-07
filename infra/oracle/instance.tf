@@ -42,7 +42,9 @@ resource "oci_core_instance" "instance" {
   }
 
   metadata = {
-    ssh_authorized_keys = var.ssh_public_key
+    # The key that may SSH in as opc. A public key isn't secret, so it's in the repo; its private half never
+    # leaves the laptop.
+    ssh_authorized_keys = trimspace(file("${path.module}/ssh/opc.pub"))
   }
 
   lifecycle {
@@ -51,6 +53,9 @@ resource "oci_core_instance" "instance" {
     ignore_changes = [
       defined_tags, freeform_tags, create_vnic_details[0].defined_tags,
       source_details[0].source_id, # a newer image must not replace the running server
+      # Oracle only applies the SSH key when it creates a server, so changing it would mean a new server. To
+      # change who can log in to the running one, edit ~/.ssh/authorized_keys on it.
+      metadata,
     ]
   }
 }

@@ -7,4 +7,5 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 User=@USER@
-ExecStart=@DIR@/deploy.sh
+# Through sh: Oracle Linux's SELinux doesn't let systemd execute a file in a home folder directly.
+ExecStart=/bin/sh @DIR@/deploy.sh
