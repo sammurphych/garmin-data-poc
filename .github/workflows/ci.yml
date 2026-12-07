@@ -44,7 +44,7 @@ jobs:
       dashboards: ${{ steps.filter.outputs.dashboards }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
         id: filter
         with:
@@ -80,7 +80,7 @@ jobs:
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -93,7 +93,7 @@ jobs:
     if: needs.changes.outputs.airflow == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
       - name: Install Airflow against its constraints, as airflow/setup.sh does
         run: |
@@ -119,7 +119,7 @@ jobs:
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
       SQLMESH_STATE_DB_URL: ${{ secrets.SQLMESH_STATE_DB_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -141,7 +141,7 @@ jobs:
       !failure() && !cancelled() && (needs.changes.outputs.semantic == 'true' || needs.changes.outputs.transform == 'true')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -178,7 +178,7 @@ jobs:
       run:
         working-directory: dashboards
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -200,7 +200,7 @@ jobs:
     if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v3
       - run: terraform fmt -check -recursive infra
       - run: terraform -chdir=infra/oracle init -backend=false -input=false
@@ -214,6 +214,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          # The whole history, so git can see the push is a fast-forward of the production branch.
+          fetch-depth: 0
       - name: Move the production branch to this commit (the server deploys it)
         run: git push origin "$GITHUB_SHA:refs/heads/production"

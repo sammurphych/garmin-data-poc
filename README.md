@@ -19,7 +19,7 @@ flowchart LR
   end
   subgraph vm [Oracle Cloud VM: Airflow 3 in Docker]
     C{{new activity or<br/>weigh-in? every 30 min}} --> L[dlt loads]
-    B[raw load] --> T[SQLMesh<br/>staging, intermediate, marts]
+    B[raw load] -. triggers .-> T[SQLMesh<br/>staging, intermediate, marts]
   end
   G & W --> C
   M --> L
@@ -32,6 +32,7 @@ flowchart LR
   MARTS --> CU[Cube semantic layer<br/>on the Oracle server]
   CU --> MCP[MCP server] --> CL[Claude]
 ```
+Solid arrows are data; the dotted one is Airflow starting SQLMesh once a raw load has finished.
 
 | Tool | Does | Runs on (free) |
 |---|---|---|
