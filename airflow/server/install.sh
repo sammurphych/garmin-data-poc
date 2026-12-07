@@ -49,10 +49,19 @@ EOF
   umask 022
 fi
 
+# The dashboards' address: the public IP as an sslip.io hostname (1.2.3.4 -> 1-2-3-4.sslip.io), which resolves
+# to the IP, so Caddy can get a certificate without a domain. Set SITE_ADDRESS here to use your own domain.
+grep -q '^SITE_ADDRESS=' .env || echo "SITE_ADDRESS=$(curl -fsS https://checkip.amazonaws.com | tr . -).sslip.io" >> .env
+
+# Oracle Linux's own firewall, on top of the Oracle security list (infra/oracle/network.tf): let in the web.
+if command -v firewall-cmd >/dev/null && ! sudo firewall-cmd --list-services | grep -qw https; then
+  sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload
+fi
+
 # The ntfy.sh topic for failure alerts: a long random name, since anyone who knows it can read it.
 grep -q '^NTFY_TOPIC=' .env || echo "NTFY_TOPIC=health-airflow-$(openssl rand -hex 12)" >> .env
 
-mkdir -p state/logs
+mkdir -p state/logs state/www
 if [ ! -f state/passwords.json ]; then
   printf '{"admin": "%s"}\n' "$(openssl rand -hex 12)" > state/passwords.json
   chmod 600 state/passwords.json
@@ -63,4 +72,5 @@ echo
 echo "Airflow is starting (the first start builds the pipeline's venv, a few minutes)."
 echo "From the laptop:  ssh -L 8080:localhost:8080 $USER@<this server>   then open http://localhost:8080"
 echo "Login: admin / $(sed 's/.*: "\(.*\)".*/\1/' state/passwords.json)"
+echo "Dashboards (after the first dashboards run):  https://$(sed -n 's/^SITE_ADDRESS=//p' .env)"
 echo "Failure alerts: subscribe to this topic in the ntfy app:  $(sed -n 's/^NTFY_TOPIC=//p' .env)"

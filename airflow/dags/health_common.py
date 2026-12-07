@@ -5,7 +5,7 @@ How the DAGs fit together (Airflow's data-aware scheduling):
     garmin_poll    (every 30 min, only if a new activity)  ─┐
     garmin_daily   (07:00 UTC: sleep, HRV, steps)          ─┼─> raw_garmin ─> raw_weather ─┐
     withings_poll  (every 30 min, only if a new weigh-in)  ─────────────────> raw_withings ┴─> transform
-    rebuild_dashboards (Mon + Thu 08:00 UTC)
+                                                                                        ─> marts ─> dashboards
 
 Each source loads in two steps: land (the API's rows as new files in the landing bucket), then load raw
 (those files appended to the source's schema in MotherDuck's raw database). Kept apart so a failed raw load
@@ -37,6 +37,7 @@ UV = shutil.which("uv") or "uv"
 RAW_GARMIN = Asset("raw_garmin")
 RAW_WEATHER = Asset("raw_weather")
 RAW_WITHINGS = Asset("raw_withings")
+MARTS = Asset("marts")
 
 # One slot each, so two DAGs never load the same source at once: dlt keeps one state per source, and
 # Withings rotates its token on every login. Created by airflow/setup.sh.

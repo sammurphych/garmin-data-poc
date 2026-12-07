@@ -2,7 +2,7 @@
 
 A side project to try some data tools on something I care about: my running. Garmin records every run, Withings every weigh-in, and I wanted personal bests, km splits, pace in the heat and long-term trends without paying for Strava Premium. So this pulls my own data out of Garmin and Withings, models it, and serves it as dashboards and as something I can ask Claude about, on free tiers only. It costs nothing to run.
 
-**Live dashboards: [dainty-toffee-9e280f.netlify.app](https://dainty-toffee-9e280f.netlify.app)** (Running, Activities, Weight and Data quality pages).
+**Live dashboards: [145-241-234-226.sslip.io](https://145-241-234-226.sslip.io)** (Running, Activities, Weight and Data quality pages).
 
 ![Running page: personal bests and the fastest 5 km each year](docs/images/running-bests.png)
 
@@ -28,7 +28,7 @@ flowchart LR
   B --> BR[(MotherDuck raw<br/>by source, append-only)]
   BR --> T
   T --> MARTS[(MotherDuck health<br/>marts by domain)]
-  MARTS --> EV[Evidence dashboards<br/>on Netlify]
+  MARTS --> EV[Evidence dashboards<br/>Caddy on the Oracle server]
   MARTS --> CU[Cube semantic layer<br/>on Render]
   CU --> MCP[MCP server] --> CL[Claude]
 ```
@@ -40,7 +40,7 @@ flowchart LR
 | [MotherDuck](https://motherduck.com) | the warehouse (DuckDB in the cloud): a `raw` database (append-only, by source) and a `health` database (staging, intermediate, marts by domain) | MotherDuck free plan |
 | [SQLMesh](https://sqlmesh.com) | models raw data into marts: daily health, activities, km splits, best efforts, weather per run; audits and linting | the Airflow server; state in [Neon](https://neon.tech) Postgres |
 | [Airflow 3](https://airflow.apache.org) | runs the loads when new data arrives, then the models | Oracle Cloud Always Free VM |
-| [Evidence](https://evidence.dev) | the dashboards, built as a static site | Netlify |
+| [Evidence](https://evidence.dev) | the dashboards, built as a static site after every transform | the Oracle server, served by [Caddy](https://caddyserver.com) |
 | [Cube](https://cube.dev) | semantic layer (`health`, `training`, `body`, `splits`, `efforts` views) over the marts | Render |
 | MCP server | lets Claude query Cube: *"How has my 10 km pace changed since last summer?"* | Render, and locally for Claude Code |
 | [ntfy](https://ntfy.sh) | a phone notification when a task fails or data looks wrong | ntfy.sh |
@@ -54,7 +54,7 @@ flowchart LR
 - **Catching bad data.** SQLMesh audits stop a run on impossible values; flags in the models mark the plausible-but-suspect: an activity recorded as a run whose cadence says ride or walk, GPS jumps, a guest on the scale. A daily Airflow check sends each new flag to the phone, and best efforts skip the bad stretches. ([`int_activities_classified`](transform/models/intermediate/training/int_activities_classified.sql), [`data_checks.py`](transform/data_checks.py))
 - **Splits without a splits API.** The Personal API has no splits or laps, so km splits and best efforts (fastest 1 km, mile, 5 km to marathon *within* any run) are calculated from each run's per-second recording. Since 2025 they match Garmin's own figures to 0.1 s. ([`transform/models/marts/training/`](transform/models/marts/training/))
 - **Flaky upstream.** Garmin sometimes answers 504 for a recording. That activity is skipped, remembered in dlt's state and fetched again on the next runs, rather than failing the whole load. ([`ingest/garmin_source.py`](ingest/garmin_source.py))
-- **Staying free.** Netlify builds cost credits, so the dashboards rebuild on Mondays and Thursdays and skip a build that starts late. Airflow fits a 6 GB ARM VM with one web worker and swap. Its UI is reachable only through an SSH tunnel, so the only open port is SSH.
+- **Staying free.** The dashboards used to build on Netlify, whose free credits ran out; the server now builds them itself after every transform and Caddy serves them, at no cost and with a free sslip.io hostname instead of a domain. Airflow and the builds fit a 6 GB ARM VM with one web worker and swap. Airflow's UI is reachable only through an SSH tunnel, so the only open ports are SSH and the web server's 80 and 443.
 - **Privacy.** Open-Meteo only ever receives a run's start point rounded to about 11 km, never the route; GPS isn't loaded at all.
 - **Asking questions.** Claude (Code, or claude.ai through an OAuth-locked remote MCP server) queries the Cube views rather than raw SQL, so answers use the same definitions as the dashboards.
 
@@ -66,7 +66,7 @@ flowchart LR
 | `airflow/` | the DAGs, a local setup (`setup.sh`, `run.sh`) and the server's Docker Compose stack (`server/`) |
 | `infra/oracle/` | Terraform for the Oracle Cloud network and server |
 | `semantic/` | Cube models and views, Render Dockerfile, MCP servers, local-model chat |
-| `dashboards/` | Evidence project; `netlify.toml` builds it on Netlify |
+| `dashboards/` | Evidence project; `publish.sh` builds it and publishes it to the folder Caddy serves |
 
 The rest of this README is how to build it yourself.
 
@@ -77,11 +77,10 @@ The rest of this README is how to build it yourself.
 | Garmin personal API key | `.env` | dlt |
 | Landing bucket S3 key (a Customer Secret Key of the `health-landing` user) | `.env` | dlt, the raw loader; MotherDuck holds a copy as a secret to read the bucket |
 | MotherDuck token (read/write) | `.env` | dlt, SQLMesh |
-| Netlify build hook URL | `.env` | `rebuild_dashboards` |
 | SQLMesh state database URL (Postgres, e.g. Neon) | `.env` | SQLMesh, Withings token |
 | Withings client id / secret | `.env` | dlt |
 | Withings refresh token (rotates on each login) | table `health_app.withings_token` in the SQLMesh state database | dlt |
-| MotherDuck dashboards token (read-only on Business plan, a separate regular token on free) | Netlify env `EVIDENCE_SOURCE__motherduck__token` | Evidence build |
+| MotherDuck dashboards token (read-only on Business plan, a separate regular token on free) | `.env` as `MOTHERDUCK_READ_TOKEN` (`publish.sh` passes it to Evidence) | Evidence build |
 | Airflow's own secrets, the ntfy topic | `airflow/server/.env` on the server, generated by `install.sh` | Airflow |
 
 `.env` is gitignored (copy it from `.env.example`). The laptop and the Airflow server each have a copy.
@@ -118,12 +117,12 @@ uv run sqlmesh fetchdf "select * from wellness.fct_daily_health order by 1 desc 
 
 > SQLMesh model changes are applied with `sqlmesh plan` from your laptop. The scheduled runs only run `sqlmesh run` (new intervals and audits) for what is already in prod.
 
-**6. Evidence on Netlify.** Locally:
+**6. Evidence.** Locally:
 ```bash
 cd dashboards && npm install
 EVIDENCE_SOURCE__motherduck__token=<dashboards token> npm run sources && npm run dev
 ```
-On Netlify, choose *Add new site → Import from Git* and pick this repo; `netlify.toml` sets the build. Add env var `EVIDENCE_SOURCE__motherduck__token`. Under *Build hooks*, create a hook and save its URL as `EVIDENCE_BUILD_HOOK` in `.env`.
+On the server, the `dashboards` DAG runs [`dashboards/publish.sh`](dashboards/publish.sh) after every transform: it builds the site and switches Caddy's `current` folder to the new build in one step, so nobody sees a half-built site. Caddy gets its HTTPS certificate from Let's Encrypt for `SITE_ADDRESS` (`airflow/server/.env`), which `install.sh` sets to the server's IP as an sslip.io hostname; put your own domain there instead if you have one.
 
 **7. Cube on Render, and the MCP server.** Cube runs on Render's free tier from `render.yaml` and `semantic/Dockerfile` (it sleeps when idle, so the first query after a while takes 30-60 s). In Render choose *New → Blueprint*, pick this repo, and set the secret env vars it asks for: `CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN` and `motherduck_token` (both the dashboards token) and `CUBEJS_API_SECRET` (same value as in `.env`). Then set `CUBE_API_URL=https://<service>.onrender.com/cubejs-api/v1` in `.env`, using the URL on the service page (Render may add a suffix such as `-90ae`). The MCP server is registered for Claude Code by `.mcp.json` in this folder; open the project in Claude Code and approve `health-cube` when asked. Then ask Claude: *"What was my average resting HR last week vs the 4 weeks before?"* The views are `health` (Garmin daily wellness), `training` (activities) and `body` (Withings weight).
 
@@ -136,7 +135,7 @@ WAREHOUSE=motherduck uv run sqlmesh plan                                        
 ```
 The `local` gateway keeps its state in `health.duckdb`.
 
-**9. Withings.** At [developer.withings.com](https://developer.withings.com) create an application (public API integration). Withings rejects localhost callbacks, so register the Netlify page `https://<your-site>.netlify.app/withings-callback.html` (from `dashboards/static/`) and set the same address as `WITHINGS_REDIRECT_URI`. Put the client id and secret in `.env`, then authorise once and load. After you approve, copy the callback page's address; the script watches the clipboard and exchanges the code within Withings' 30-second limit:
+**9. Withings.** At [developer.withings.com](https://developer.withings.com) create an application (public API integration). Withings rejects localhost callbacks, so register the dashboards' page `https://145-241-234-226.sslip.io/withings-callback.html` (your `SITE_ADDRESS`) (from `dashboards/static/`) and set the same address as `WITHINGS_REDIRECT_URI`. Put the client id and secret in `.env`, then authorise once and load. After you approve, copy the callback page's address; the script watches the clipboard and exchanges the code within Withings' 30-second limit:
 ```bash
 uv run python -m ingest.withings_auth        # browser login; saves the refresh token to Postgres
 uv run python -m ingest.pipeline withings    # full history on the first run
@@ -240,16 +239,16 @@ airflow/run.sh dags test garmin_poll   # one run of one DAG in the terminal
 | `garmin_daily` | 07:00 UTC | the same whatever happened, for sleep, HRV, steps and Garmin's corrections |
 | `withings_poll` | every 30 min | asks Withings for weigh-ins changed since the last load; only if there are any, lands Withings and loads it into raw |
 | `transform` | when `raw_weather` or `raw_withings` updates | `sqlmesh run prod --ignore-cron` |
-| `rebuild_dashboards` | Mon + Thu 08:00 UTC | Netlify build hook |
+| `dashboards` | when `transform` updates the `marts` asset | builds the Evidence site and publishes it to Caddy (server only) |
 | `data_checks` | 09:00 UTC | phone notifications for new data-quality flags, stale Garmin data and any raw table that lost rows (step 14) |
 
 Each source loads in two tasks, `land_<source>` then `load_raw_<source>`, so a failed raw load retries without calling the API again. The loads hand over to `transform` through Airflow Assets: a raw load task with `outlets=[asset]` records an event when it succeeds, and `transform` is scheduled on those assets. The checks are single API calls that don't touch MotherDuck, so polling costs no warehouse compute. The models have `allow_partials`, so `--ignore-cron` processes today so far and new data reaches the marts within the hour, not after midnight; a plain `sqlmesh run` still only processes finished days. One-slot pools (`garmin_api`, `withings_api`) stop two DAGs loading the same source at once. The Airflow Variable `garmin_seen_activity_ids` holds the activity ids already loaded.
 
-Garmin's Personal API can't notify us of new activities, so `garmin_poll` stays a poll. Withings can call a webhook, but it needs a public URL, and the server only opens SSH, so it polls too.
+Garmin's Personal API can't notify us of new activities, so `garmin_poll` stays a poll. Withings can call a webhook, which needs a public URL; the server now has one (Caddy), so that's possible, but it still polls for now.
 
-The DAGs start paused. With `catchup=False` Airflow still runs the latest missed slot as soon as a DAG is switched on or the laptop wakes, so `rebuild_dashboards` skips a build that starts more than 2 hours late. Every run, wherever it runs, reads and writes the Withings token in `health_app.withings_token` with the row locked, and reuses the 3-hour access token until it nearly expires. The setup script swaps two pins in Airflow's constraints file (cryptography and libcst) for versions with Intel-Mac wheels.
+The DAGs start paused. With `catchup=False` Airflow still runs the latest missed slot as soon as a DAG is switched on or the laptop wakes, so switching DAGs on can start a run straight away. Every run, wherever it runs, reads and writes the Withings token in `health_app.withings_token` with the row locked, and reuses the 3-hour access token until it nearly expires. The setup script swaps two pins in Airflow's constraints file (cryptography and libcst) for versions with Intel-Mac wheels.
 
-**On a server (Oracle Cloud Always Free).** `airflow/server/` runs the same DAGs with Docker Compose: Postgres for Airflow's database, the scheduler with the LocalExecutor, the DAG processor, the triggerer and the API server. The tasks' `uv run` builds the pipeline's venv in `airflow/server/state/` (gitignored) on first start. The UI listens only on the server's `127.0.0.1:8080`, so no port but SSH is open; reach it through a tunnel and log in as `admin` with the password in `airflow/server/state/passwords.json`.
+**On a server (Oracle Cloud Always Free).** `airflow/server/` runs the same DAGs with Docker Compose: Postgres for Airflow's database, the scheduler with the LocalExecutor, the DAG processor, the triggerer, the API server and Caddy for the dashboards. The tasks' `uv run` builds the pipeline's venv in `airflow/server/state/` (gitignored) on first start. The UI listens only on the server's `127.0.0.1:8080`, so it isn't open to the internet; reach it through a tunnel and log in as `admin` with the password in `airflow/server/state/passwords.json`.
 ```bash
 # on the server (Oracle Linux 9 or Ubuntu, ARM), once; the user is opc on Oracle Linux, ubuntu on Ubuntu
 sudo dnf install -y git   # Oracle Linux only

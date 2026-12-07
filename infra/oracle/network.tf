@@ -80,7 +80,8 @@ resource "oci_core_default_route_table" "default_route_table" {
   }
 }
 
-# The server's firewall. Only SSH comes in from the internet: Airflow's UI is reached through an SSH tunnel.
+# The server's firewall. From the internet only SSH and the web come in: Caddy serves the dashboards on 80 and
+# 443 (80 for Let's Encrypt and the redirect to HTTPS). Airflow's UI is reached through an SSH tunnel.
 resource "oci_core_default_security_list" "default_security_list" {
   manage_default_resource_id = oci_core_vcn.airflow.default_security_list_id
   display_name               = "Default Security List for airflow-vcn"
@@ -97,6 +98,26 @@ resource "oci_core_default_security_list" "default_security_list" {
     tcp_options {
       min = 22
       max = 22
+    }
+  }
+
+  ingress_security_rules {
+    # HTTP, for Let's Encrypt's challenge and the redirect to HTTPS
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 80
+      max = 80
+    }
+  }
+
+  ingress_security_rules {
+    # HTTPS: the dashboards
+    protocol = "6"
+    source   = "0.0.0.0/0"
+    tcp_options {
+      min = 443
+      max = 443
     }
   }
 

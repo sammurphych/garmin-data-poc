@@ -1,8 +1,10 @@
 # Airflow on one server: Postgres, the scheduler (which runs tasks itself with the LocalExecutor), the DAG
-# processor, the triggerer and the API server with the UI. Started by install.sh, which writes .env here.
+# processor, the triggerer and the API server with the UI, plus Caddy serving the dashboards. Started by
+# install.sh, which writes .env here.
 #
-# The UI is only on the server's own 127.0.0.1:8080, so nothing is open to the internet; reach it through
-# an SSH tunnel:  ssh -L 8080:localhost:8080 ubuntu@<server>
+# The UI is only on the server's own 127.0.0.1:8080; reach it through an SSH tunnel:
+#   ssh -L 8080:localhost:8080 opc@<server>
+# The only ports open to the internet are SSH and Caddy's 80 and 443, which serve static files.
 
 x-airflow: &airflow
   build: .
@@ -29,6 +31,10 @@ x-airflow: &airflow
     UV_PROJECT_ENVIRONMENT: /opt/state/venv
     UV_CACHE_DIR: /opt/state/uv-cache
     DLT_PIPELINES_DIR: /opt/state/dlt
+    # The dashboards' build: npm's cache, and the folder Caddy serves (dashboards/publish.sh).
+    npm_config_cache: /opt/state/npm-cache
+    SITE_DIR: /opt/state/www
+    NODE_OPTIONS: --max-old-space-size=2048
     # The ntfy.sh topic for failure alerts on the phone (health_common.notify_failure), from .env here.
     NTFY_TOPIC: ${NTFY_TOPIC:-}
   volumes:
@@ -100,5 +106,22 @@ services:
       init:
         condition: service_completed_successfully
 
+  # The dashboards, over HTTPS. Read-only: it only serves what publish.sh puts in state/www.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?install.sh sets SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./state/www:/srv/www:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
 volumes:
   postgres:
+  caddy_data:
+  caddy_config:

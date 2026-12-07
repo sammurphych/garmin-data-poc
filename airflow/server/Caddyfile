@@ -1,0 +1,17 @@
+# Serves the Evidence dashboards that dashboards/publish.sh builds, over HTTPS. SITE_ADDRESS is the server's
+# hostname (install.sh sets <ip with dashes>.sslip.io); Caddy gets and renews its Let's Encrypt certificate.
+{$SITE_ADDRESS} {
+	root * /srv/www/current
+	encode gzip
+	file_server
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}
