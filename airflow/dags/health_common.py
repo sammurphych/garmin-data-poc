@@ -6,6 +6,7 @@ How the DAGs fit together (Airflow's data-aware scheduling):
     garmin_daily   (07:00 UTC: sleep, HRV, steps)          ─┼─> raw_garmin ─> raw_weather ─┐
     withings_poll  (every 30 min, only if a new weigh-in)  ─────────────────> raw_withings ┴─> transform
                                                                                         ─> marts ─> dashboards
+    true_up        (Sunday 03:00 UTC: everything Garmin and Withings list, then restate) ─> marts
 
 Each source loads in two steps: land (the API's rows as new files in the landing bucket), then load raw
 (those files appended to the source's schema in MotherDuck's raw database). Kept apart so a failed raw load
@@ -43,6 +44,8 @@ MARTS = Asset("marts")
 # Withings rotates its token on every login. Created by airflow/setup.sh.
 GARMIN_POOL = "garmin_api"
 WITHINGS_POOL = "withings_api"
+# One SQLMesh run or plan on prod at a time: transform's run and the true-up's restatement.
+SQLMESH_POOL = "sqlmesh_prod"
 
 # The Garmin activity ids already loaded, so garmin_poll can tell when a new one appears.
 SEEN_ACTIVITIES = "garmin_seen_activity_ids"
@@ -86,6 +89,11 @@ DEFAULT_ARGS = {"retries": 1, "retry_delay": timedelta(minutes=5), "on_failure_c
 def pipeline(source: str) -> str:
     """Lands a source: its new rows as files in the landing zone."""
     return f"{UV} run python -m ingest.pipeline {source}"
+
+
+def true_up(source: str) -> str:
+    """Lands a source's weekly true-up: everything it lists, not just what's new (see ingest/garmin_source.py)."""
+    return f"{UV} run python -m ingest.pipeline {source} --true-up"
 
 
 def load_raw(source: str) -> str:

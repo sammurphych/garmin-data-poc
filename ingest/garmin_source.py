@@ -3,13 +3,19 @@
 Each resource keeps the last loaded date in dlt state (stored in the destination,
 so a fresh machine or container picks up where the last load stopped). Every run re-pulls the last
 `lookback_days` because Garmin keeps updating recent days (late syncs, sleep
-scoring), and `merge` on the natural key keeps rows unique.
+scoring); raw keeps every copy and staging the latest.
+
+The weekly true-up (`true_up=True`, the true_up DAG) catches what that window misses. It lists every activity
+ever recorded, so edits to old ones land and staging can tell which were deleted (they're missing from the
+list), and fetches the daily data again for TRUE_UP_DAYS. Garmin has no "changed since" query, so this is the
+only way to see either. An activity whose distance or duration changed has its recording fetched again on the
+next samples load.
 """
 
 from __future__ import annotations
 
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterator
 
 import dlt
@@ -38,6 +44,10 @@ REQUEST_PAUSE_S = 0.5  # rate limits aren't published, so be polite
 # itself is down, so the run fails instead.
 SAMPLE_ATTEMPTS = 5
 MAX_SKIPPED_PER_RUN = 5
+# How far back the weekly true-up fetches the daily data again. Garmin rarely changes older days.
+TRUE_UP_DAYS = 90
+# The summary fields that change when a recording is trimmed or corrected, so it needs fetching again.
+RECORDING_FIELDS = ("distance", "duration", "elapsedDuration", "movingDuration")
 
 
 class GarminClient:
@@ -87,6 +97,23 @@ def _mark_loaded(end: date) -> None:
     dlt.current.resource_state()["last_loaded_date"] = end.isoformat()
 
 
+def recording_fingerprint(activity: dict) -> str:
+    return "|".join(str(activity.get(f)) for f in RECORDING_FIELDS)
+
+
+def changed_recordings(fingerprints: dict[str, str], activities: list[dict]) -> list[int]:
+    """Records each activity's fingerprint, and returns the ids of those whose recording changed since the last
+    time they were seen. An activity seen for the first time isn't counted: its recording is fetched anyway
+    (a new one), or was fetched when it was new (the first true-up, which only records what's there)."""
+    changed = []
+    for a in activities:
+        key, new = str(a["activityId"]), recording_fingerprint(a)
+        if fingerprints.get(key, new) != new:
+            changed.append(a["activityId"])
+        fingerprints[key] = new
+    return changed
+
+
 # Nested objects (heartRate.restingValue, sleepScores.overall.value, ...) are flattened by dlt
 # into columns like heart_rate__resting_value; remaining lists become child tables.
 @dlt.source(name="garmin")
@@ -94,8 +121,11 @@ def garmin_source(
     api_key: str = dlt.secrets.value,
     start_date: str = "2009-12-01",
     lookback_days: int = 3,
+    true_up: bool = False,
 ):
     client = GarminClient(api_key)
+    if true_up:
+        lookback_days = max(lookback_days, TRUE_UP_DAYS)
 
     @dlt.resource(name="daily_summaries", primary_key="calendarDate", write_disposition="merge")
     def daily_summaries():
@@ -123,16 +153,30 @@ def garmin_source(
 
     # splitSummaries (per-segment totals: warm-up, intervals, run/walk) arrives with each activity and lands
     # in the child table activities__split_summaries.
+    #
+    # The true-up lists every activity since start_date, not just the window.
     @dlt.resource(name="activities", primary_key="activityId", write_disposition="merge")
     def activities():
-        begin, end = _window(start_date, lookback_days)
+        begin, end = (date.fromisoformat(start_date), date.today()) if true_up else _window(start_date, lookback_days)
+        state = dlt.current.source_state()
+        fingerprints = state.setdefault("recording_fingerprints", {})
+        refetch = state.setdefault("recordings_to_refetch", [])
         for page in activity_pages(begin, end):
             # Drop social/large nested lists we don't model.
             for a in page:
                 a.pop("comments", None)
                 a.pop("summarizedExerciseSets", None)
+            changed = changed_recordings(fingerprints, page)
+            if true_up:  # in the daily window the recordings are fetched again anyway
+                refetch.extend(i for i in changed if i not in refetch)
             yield page
         _mark_loaded(end)
+
+    # One row per true-up: the load whose activities are the complete list, so staging can tell that an
+    # activity missing from it was deleted.
+    @dlt.resource(name="full_listings", write_disposition="append")
+    def full_listings():
+        yield {"table_name": "activities", "listed_at": datetime.now(timezone.utc)}
 
     # One row per recorded sample (about one a second) of each activity: elapsed/timer/moving time, distance,
     # heart rate, speed, grade-adjusted speed, elevation, cadence, power, running dynamics. Column names follow
@@ -180,10 +224,13 @@ def garmin_source(
             failed.pop(str(activity_id), None)
             return rows
 
-        retried = [int(i) for i in failed]  # skipped on earlier runs
+        # Skipped on earlier runs, and those the true-up found changed (activities, above).
+        refetch = dlt.current.source_state().get("recordings_to_refetch", [])
+        retried = list(dict.fromkeys([int(i) for i in failed] + [int(i) for i in refetch]))
         for activity_id in retried:
             if rows := fetch(activity_id):
                 yield rows
+        refetch.clear()
         begin, end = _window(start_date, lookback_days, max_days=SAMPLES_DAYS_PER_RUN)
         for page in activity_pages(begin, end):
             for a in page:
@@ -230,4 +277,8 @@ def garmin_source(
                 yield rows
         _mark_loaded(end)
 
+    if true_up:
+        # The samples resource isn't part of it: the recordings it finds changed are fetched by the next
+        # samples load (ingest/pipeline.py runs one straight after).
+        return daily_summaries, activities, full_listings, sleep, hrv, vo2max
     return daily_summaries, activities, activity_samples, sleep, hrv, vo2max

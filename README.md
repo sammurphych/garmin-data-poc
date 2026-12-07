@@ -240,6 +240,7 @@ airflow/run.sh dags test garmin_poll   # one run of one DAG in the terminal
 | `garmin_daily` | 07:00 UTC | the same whatever happened, for sleep, HRV, steps and Garmin's corrections |
 | `withings_poll` | every 30 min | asks Withings for weigh-ins changed since the last load; only if there are any, lands Withings and loads it into raw |
 | `transform` | when `raw_weather` or `raw_withings` updates | `sqlmesh run prod --ignore-cron` |
+| `true_up` | Sunday 03:00 UTC | lists every Garmin activity and Withings weigh-in, fetches Garmin's daily data again for 90 days and the recordings of activities whose distance or duration changed, then restates the marts (`transform/restate.py`) |
 | `dashboards` | when `transform` updates the `marts` asset | builds the Evidence site and publishes it to Caddy (server only) |
 | `data_checks` | 09:00 UTC | phone notifications for new data-quality flags, stale Garmin data and any raw table that lost rows (step 14) |
 
@@ -299,7 +300,7 @@ The state is a local file (`terraform.tfstate`, gitignored, like the tfvars), so
 
 ## Notes and limits
 - The Garmin Personal API is read-only and covers your own data only. Rate limits aren't published, so the client pauses 0.5s between calls. Max ranges are 1 year (daily summaries), 31 days (sleep) and 28 days (HRV, conservative).
-- Every run re-pulls the last 3 days, because Garmin revises recent days. Raw keeps every copy, staging keeps the latest per natural key, and SQLMesh `lookback 3` reprocesses the same days.
+- Every run re-pulls the last 3 days, because Garmin revises recent days. Neither Garmin nor Withings can say what changed since a date, so edits older than that, and deletions, only arrive with the weekly `true_up`. Raw keeps every copy, staging keeps the latest per natural key, and SQLMesh `lookback 3` reprocesses the same days.
 - SQLMesh state for the motherduck gateway is in Postgres when `SQLMESH_STATE_DB_URL` is set, and in MotherDuck otherwise.
 - Withings rotates its refresh token on every use, so the token lives in one place, `health_app.withings_token` in the SQLMesh state database (Neon), which every run reads and updates. Withings asks for at most one poll per user every 10 minutes.
 - Cube's API needs a JWT signed with `CUBEJS_API_SECRET`, which the MCP server creates per request. Cube and the MCP server used to run on Render's free tier, which sleeps after 15 idle minutes (30-60 s for the next query); on the server they're always up.

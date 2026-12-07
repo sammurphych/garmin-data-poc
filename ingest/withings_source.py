@@ -2,7 +2,10 @@
 
 One row per weigh-in ("measure group"), with each measurement type as its own
 column. Incremental on Withings' `lastupdate`, which returns groups created or
-changed since the last run; `merge` on `grpid` keeps edited weigh-ins unique.
+changed since the last run; raw keeps every version and staging the latest per `grpid`.
+
+`lastupdate` never reports a deleted weigh-in, so the weekly true-up (`true_up=True`) lists every weigh-in
+instead, and records that it did (full_listings): staging marks one missing from that list as deleted.
 """
 
 from __future__ import annotations
@@ -47,7 +50,7 @@ def _to_row(group: dict, tz: str | None) -> dict:
 
 
 @dlt.source(name="withings")
-def withings_source():
+def withings_source(true_up: bool = False):
     headers = {"Authorization": f"Bearer {get_access_token()}"}
 
     @dlt.resource(
@@ -62,7 +65,7 @@ def withings_source():
             "action": "getmeas",
             "meastypes": ",".join(map(str, MEASURE_TYPES)),
             "category": CATEGORY_REAL,
-            "lastupdate": state.get("last_update", 0),
+            "lastupdate": 0 if true_up else state.get("last_update", 0),  # 0: every weigh-in
         }
         while True:
             resp = requests.post(MEASURE_URL, headers=headers, data=params, timeout=60)
@@ -80,4 +83,8 @@ def withings_source():
             params["offset"] = body["offset"]
         state["last_update"] = body.get("updatetime", params["lastupdate"])
 
-    return measures
+    @dlt.resource(name="full_listings", write_disposition="append")
+    def full_listings():
+        yield {"table_name": "measures", "listed_at": datetime.now(timezone.utc)}
+
+    return (measures, full_listings) if true_up else measures

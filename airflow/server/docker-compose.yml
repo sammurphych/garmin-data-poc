@@ -74,6 +74,7 @@ services:
         airflow db migrate
         airflow pools set garmin_api 1 "One Garmin load or check at a time"
         airflow pools set withings_api 1 "One Withings login at a time: it rotates the refresh token"
+        airflow pools set sqlmesh_prod 1 "One SQLMesh run or plan on prod at a time"
         cd /opt/health && uv sync --frozen
 
   scheduler:

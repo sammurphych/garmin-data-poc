@@ -19,3 +19,4 @@ uv pip install --python .venv "apache-airflow==${AIRFLOW_VERSION}" --constraint 
 ./run.sh db migrate
 ./run.sh pools set garmin_api 1 "One Garmin load or check at a time"
 ./run.sh pools set withings_api 1 "One Withings login at a time: it rotates the refresh token"
+./run.sh pools set sqlmesh_prod 1 "One SQLMesh run or plan on prod at a time"

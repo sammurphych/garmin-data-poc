@@ -12,9 +12,10 @@ import pendulum
 from airflow.sdk import Variable, dag, task
 
 from health_common import (
-    DEFAULT_ARGS, MARTS, RAW_WEATHER, RAW_WITHINGS, REPO_ROOT, UV, WITHINGS_POOL, garmin_then_weather, load_raw,
-    list_recent_activities, pipeline, seen_activities, send_ntfy,
+    DEFAULT_ARGS, GARMIN_POOL, MARTS, RAW_WEATHER, RAW_WITHINGS, REPO_ROOT, SQLMESH_POOL, UV, WITHINGS_POOL,
+    garmin_then_weather, list_recent_activities, load_raw, pipeline, seen_activities, send_ntfy,
 )
+from health_common import true_up as true_up_command
 
 START = pendulum.datetime(2026, 11, 1, tz="UTC")
 POLL_EVERY = "*/30 * * * *"
@@ -81,11 +82,43 @@ def transform():
     models' allow_partials processes today so far, so a run shows up within the hour; events that arrive
     while it runs are picked up by one more run straight after."""
 
-    @task.bash(cwd=str(REPO_ROOT), outlets=[MARTS])
+    @task.bash(cwd=str(REPO_ROOT), outlets=[MARTS], pool=SQLMESH_POOL)
     def sqlmesh_run() -> str:
         return f"{UV} run sqlmesh -p transform run prod --ignore-cron"
 
     sqlmesh_run()
+
+
+@dag(schedule="0 3 * * 0", start_date=START, catchup=False, max_active_runs=1, default_args=DEFAULT_ARGS,
+     tags=["health"])
+def true_up():
+    """Once a week, what the daily loads can't see: Garmin has no "changed since" query and Withings doesn't
+    report deletions, so the loads only revisit the last 3 days. This lists every activity and weigh-in (edits
+    of any age land, and staging marks what's missing as deleted), fetches Garmin's daily data again for 90
+    days and the recordings of activities whose distance or duration changed, then restates the marts."""
+
+    @task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL, retries=2)
+    def land_garmin() -> str:
+        return true_up_command("garmin")
+
+    # No outlets: the restatement below recomputes the marts, so transform needn't run as well.
+    @task.bash(cwd=str(REPO_ROOT), pool=GARMIN_POOL)
+    def load_raw_garmin() -> str:
+        return load_raw("garmin")
+
+    @task.bash(cwd=str(REPO_ROOT), pool=WITHINGS_POOL, retries=2)
+    def land_withings() -> str:
+        return true_up_command("withings")
+
+    @task.bash(cwd=str(REPO_ROOT), pool=WITHINGS_POOL)
+    def load_raw_withings() -> str:
+        return load_raw("withings")
+
+    @task.bash(cwd=str(REPO_ROOT), pool=SQLMESH_POOL, outlets=[MARTS])
+    def restate() -> str:
+        return f"{UV} run python transform/restate.py"
+
+    [land_garmin() >> load_raw_garmin(), land_withings() >> load_raw_withings()] >> restate()
 
 
 @dag(schedule=MARTS, start_date=START, catchup=False, max_active_runs=1, default_args=DEFAULT_ARGS,
@@ -139,5 +172,6 @@ garmin_poll()
 garmin_daily()
 withings_poll()
 transform()
+true_up()
 dashboards()
 data_checks()
