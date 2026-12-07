@@ -62,7 +62,7 @@ fi
 grep -q '^MCP_OAUTH_CLIENT_ID=' .env || cat >> .env <<EOF
 MCP_OAUTH_CLIENT_ID=health-$(openssl rand -hex 8)
 MCP_OAUTH_CLIENT_SECRET=$(openssl rand -hex 32)
-MCP_LOGIN_PASSWORD=$(openssl rand -hex 12)
+MCP_LOGIN_PASSWORD=$(openssl rand -hex 24)
 MCP_SIGNING_KEY=$(openssl rand -hex 32)
 EOF
 

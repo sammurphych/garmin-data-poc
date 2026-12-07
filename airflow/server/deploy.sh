@@ -35,6 +35,11 @@ if echo "$changed" | grep -qE '^(airflow/server/|semantic/|pyproject\.toml$|uv\.
   "$SERVER/service_env.sh"
   (cd "$SERVER" && docker compose up -d --build)
 fi
+if echo "$changed" | grep -q '^airflow/server/Caddyfile$'; then
+  # Caddy mounts the one file, and git replaces files rather than editing them, so the container would
+  # keep reading the old one until it restarts.
+  (cd "$SERVER" && docker compose restart caddy)
+fi
 if echo "$changed" | grep -q '^dashboards/'; then
   echo "Dashboards changed: rebuilding the site"
   (cd "$SERVER" && docker compose exec -T scheduler airflow dags trigger dashboards >/dev/null)
