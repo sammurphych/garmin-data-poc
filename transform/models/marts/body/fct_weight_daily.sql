@@ -23,6 +23,7 @@ WITH daily AS (
     ARG_MAX(hydration_kg, measured_at) FILTER (WHERE hydration_kg IS NOT NULL)     AS hydration_kg,
     COUNT(*)                                                                       AS weigh_ins
   FROM staging.stg_withings__measures
+  WHERE NOT is_deleted
   GROUP BY measured_date
 )
 

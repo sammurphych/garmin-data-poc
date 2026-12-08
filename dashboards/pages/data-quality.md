@@ -91,3 +91,30 @@ order by calendar_date desc
   <Column id=change_kg fmt="+0.0;-0.0" title="Change (kg)" />
   <Column id=weigh_ins title="Weigh-ins that day" />
 </DataTable>
+
+## Deleted at the source
+
+Activities deleted in Garmin Connect and weigh-ins deleted in Withings. The daily loads can't see a deletion,
+so the weekly true-up (Sundays) lists everything, and what's missing is marked deleted: left out of the
+dashboards and Cube, but kept in the raw database.
+
+```sql deleted
+select record_type as type, record_date as date, description, deleted_at
+from motherduck.deleted_records
+where record_type is not null  -- the placeholder row while nothing is deleted
+```
+
+{#if deleted.length === 0}
+
+Nothing has been deleted.
+
+{:else}
+
+<DataTable data={deleted}>
+  <Column id=type />
+  <Column id=date />
+  <Column id=description />
+  <Column id=deleted_at title="Found deleted" fmt="yyyy-mm-dd" />
+</DataTable>
+
+{/if}

@@ -2,12 +2,33 @@ MODEL (
   name staging.stg_garmin__activities,
   kind VIEW,
   grain activity_id,
-  audits (not_null(columns := (activity_id, start_time_local)), unique_values(columns := (activity_id)))
+  audits (
+    not_null(columns := (activity_id, start_time_local, is_deleted)), unique_values(columns := (activity_id))
+  )
 );
 
 WITH latest AS (  -- the latest version of each activity: raw keeps every version received
   SELECT * FROM raw.garmin.activities
   QUALIFY @latest_version(activity_id)
+),
+
+-- The weekly true-up's complete lists of activities (ingest/garmin_source.py). Each lands every activity that
+-- exists, so an activity with a list taken after its latest version wasn't in that list: deleted in Garmin.
+-- deleted_at is when that first list was taken.
+listings AS (
+  SELECT
+    _dlt_load_id,
+    listed_at
+  FROM raw.garmin.full_listings
+  WHERE table_name = 'activities'
+),
+
+flagged AS (
+  SELECT
+    latest.*,
+    listings.listed_at AS deleted_at
+  FROM latest
+  ASOF LEFT JOIN listings ON latest._dlt_load_id < listings._dlt_load_id
 )
 
 SELECT
@@ -28,5 +49,8 @@ SELECT
   calories,
   activity_training_load              AS training_load,
   aerobic_training_effect,
-  anaerobic_training_effect
-FROM latest
+  anaerobic_training_effect,
+  -- Soft-deleted: kept here, and left out of the marts.
+  deleted_at IS NOT NULL              AS is_deleted,
+  deleted_at
+FROM flagged
