@@ -101,15 +101,20 @@ dashboards and Cube, but kept in the raw database.
 ```sql deleted
 select record_type as type, record_date as date, description, deleted_at
 from motherduck.deleted_records
+where record_type is not null  -- the placeholder row while nothing is deleted
 ```
 
 {#if deleted.length === 0}
+
 Nothing has been deleted.
+
 {:else}
+
 <DataTable data={deleted}>
   <Column id=type />
   <Column id=date />
   <Column id=description />
   <Column id=deleted_at title="Found deleted" fmt="yyyy-mm-dd" />
 </DataTable>
+
 {/if}
