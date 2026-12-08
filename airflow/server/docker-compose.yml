@@ -37,6 +37,8 @@ x-airflow: &airflow
     NODE_OPTIONS: --max-old-space-size=2048
     # The ntfy.sh topic for failure alerts on the phone (health_common.notify_failure), from .env here.
     NTFY_TOPIC: ${NTFY_TOPIC:-}
+    # healthchecks.io's ping key for the DAGs' heartbeats (health_common.ping_healthcheck), from .env here.
+    HC_PING_KEY: ${HC_PING_KEY:-}
   volumes:
     - ../..:/opt/health        # the repo, with its .env holding the pipeline's secrets
     - ./state:/opt/state

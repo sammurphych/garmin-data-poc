@@ -13,7 +13,8 @@ from airflow.sdk import Variable, dag, task
 
 from health_common import (
     DEFAULT_ARGS, GARMIN_POOL, MARTS, RAW_WEATHER, RAW_WITHINGS, REPO_ROOT, SQLMESH_POOL, UV, WITHINGS_POOL,
-    garmin_then_weather, list_recent_activities, load_raw, pipeline, seen_activities, send_ntfy,
+    garmin_then_weather, heartbeat, list_recent_activities, load_raw, pipeline, seen_activities,
+    send_ntfy,
 )
 from health_common import true_up as true_up_command
 
@@ -86,7 +87,7 @@ def transform():
     def sqlmesh_run() -> str:
         return f"{UV} run sqlmesh -p transform run prod --ignore-cron"
 
-    sqlmesh_run()
+    sqlmesh_run() >> heartbeat("transform")
 
 
 @dag(schedule="0 3 * * 0", start_date=START, catchup=False, max_active_runs=1, default_args=DEFAULT_ARGS,
@@ -118,7 +119,8 @@ def true_up():
     def restate() -> str:
         return f"{UV} run python transform/restate.py"
 
-    [land_garmin() >> load_raw_garmin(), land_withings() >> load_raw_withings()] >> restate()
+    loads = [land_garmin() >> load_raw_garmin(), land_withings() >> load_raw_withings()]
+    loads >> restate() >> heartbeat("true-up")
 
 
 @dag(schedule=MARTS, start_date=START, catchup=False, max_active_runs=1, default_args=DEFAULT_ARGS,
@@ -140,7 +142,7 @@ def dashboards():
      tags=["health"])
 def data_checks():
     """Once a day, after the morning load: a phone notification for each newly flagged activity or weigh-in
-    (transform/data_checks.py says what's flagged), and one if Garmin data has stopped arriving. Flags are
+    (transform/data_checks.py says what's flagged), and one for each source past its freshness SLA. Flags are
     suspect data, not failures, so they're normal-priority notifications and the run still succeeds."""
 
     @task.bash(cwd=str(REPO_ROOT))
@@ -150,10 +152,10 @@ def data_checks():
     @task
     def notify(result_json: str) -> None:
         result = json.loads(result_json)
-        behind = result["garmin_days_behind"]
-        if behind is not None and behind > 2:
-            send_ntfy("No new Garmin data", f"The latest day with Garmin data is {behind} days ago. Is the "
-                      "Personal API key still valid? Check the garmin_daily runs.", priority="high", tags="warning")
+        for stale in result["stale_sources"]:
+            source = stale["source"].title()
+            send_ntfy(f"No new {source} data", f"The latest day with {source} data is {stale['days_behind']} "
+                      f"days ago (the SLA is {stale['sla_days']}). {stale['hint']}", priority="high", tags="warning")
         for t in result.get("raw_shrunk", []):
             send_ntfy("Raw lost rows", f"{t['table']} has {t['rows']} rows but {t['appended']} were appended. "
                       "Raw is append-only: rebuild it from the landing bucket.", priority="high", tags="warning")
@@ -161,11 +163,11 @@ def data_checks():
         new = [f for f in result["flagged"] if f["key"] not in sent]
         for flag in new:
             send_ntfy(flag["title"], flag["detail"], tags="mag")
-        print(f"Garmin {behind} days behind; {len(new)} new flags of {len(result['flagged'])}")
+        print(f"{len(result['stale_sources'])} stale sources; {len(new)} new flags of {len(result['flagged'])}")
         # Keep only the keys still in the 14-day window, so the Variable doesn't grow forever.
         Variable.set(ALERTED_FLAGS, json.dumps(sorted({f["key"] for f in result["flagged"]})))
 
-    notify(check_marts())
+    notify(check_marts()) >> heartbeat("data-checks")
 
 
 garmin_poll()

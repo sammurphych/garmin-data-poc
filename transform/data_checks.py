@@ -3,11 +3,12 @@
     uv run python transform/data_checks.py
 
 Prints one line of JSON (the last line is what Airflow's bash task passes on):
-    {"garmin_days_behind": 1, "flagged": [{"key": "activity:123", "title": "...", "detail": "..."}],
+    {"stale_sources": [{"source": "garmin", "days_behind": 3, "sla_days": 2, "hint": "..."}],
+     "flagged": [{"key": "activity:123", "title": "...", "detail": "..."}],
      "raw_shrunk": [{"table": "raw.garmin.sleep", "rows": 10, "appended": 12}]}
 
-- garmin_days_behind: days since the latest day with Garmin wellness data. More than 2 usually means the
-  loads are failing quietly or the Personal API key expired (it lasts a year).
+- stale_sources: sources whose newest data is older than its freshness SLA (FRESHNESS below). A failing
+  task already alerts, so this catches the quiet failures: a load that succeeds but brings nothing.
 - flagged: activities and weigh-ins from the last 14 days that training.fct_activity_quality or
   body.fct_weight_daily flag. The DAG remembers the keys it has already sent, so each is sent once.
 - raw_shrunk: raw tables with fewer rows than their manifest (_loaded_files) says were appended.
@@ -28,12 +29,36 @@ from dotenv import load_dotenv
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RECENT_DAYS = 14
 
+# Each source's freshness SLA: its newest day of data may be this many days old before it's worth a
+# notification. Weather has none: it's fetched only for activities, so a quiet week is normal.
+FRESHNESS = {
+    "garmin": {
+        "latest": "select max(calendar_date) from wellness.fct_daily_health where steps is not null",
+        "sla_days": 2,
+        "hint": "Is the Personal API key still valid (it lasts a year)? Check the garmin_daily runs.",
+    },
+    "withings": {
+        "latest": "select max(calendar_date) from body.fct_weight_daily",
+        "sla_days": 14,
+        "hint": "No weigh-in for two weeks: is the scale still syncing, and the Withings link still valid?",
+    },
+}
+
+
+def stale_sources(days_behind: dict[str, int | None]) -> list[dict]:
+    """The sources past their SLA, given how many days old each one's newest data is (None: no data yet)."""
+    return [
+        {"source": source, "days_behind": behind, "sla_days": FRESHNESS[source]["sla_days"],
+         "hint": FRESHNESS[source]["hint"]}
+        for source, behind in days_behind.items()
+        if behind is not None and behind > FRESHNESS[source]["sla_days"]
+    ]
+
 
 def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
-    behind = con.sql("""
-        select current_date - max(calendar_date)
-        from wellness.fct_daily_health where steps is not null
-    """).fetchone()[0]
+    # Days counted from the warehouse's current_date (UTC), so the laptop's time zone doesn't matter.
+    days_behind = {source: con.sql(f"select current_date - ({check['latest']})").fetchone()[0]
+                   for source, check in FRESHNESS.items()}
     activities = con.sql(f"""
         select activity_id, activity_date, activity_name, activity_type, likely_type, is_type_mismatch,
                gps_jumps, vehicle_speed_samples
@@ -61,7 +86,7 @@ def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
         change_text = f"{change:+.1f} kg on the previous weigh-in" if change is not None else "far from the day's lowest"
         flagged.append({"key": f"weight:{day}", "title": f"Check the weigh-in on {day}",
                         "detail": f"{weight:.1f} kg, {change_text}. Someone else on the scale?"})
-    return {"garmin_days_behind": behind, "flagged": flagged, "raw_shrunk": raw_shrunk(con)}
+    return {"stale_sources": stale_sources(days_behind), "flagged": flagged, "raw_shrunk": raw_shrunk(con)}
 
 
 def raw_shrunk(con: duckdb.DuckDBPyConnection) -> list[dict]:

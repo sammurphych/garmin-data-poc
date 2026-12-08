@@ -71,6 +71,30 @@ def send_ntfy(title: str, message: str, *, priority: str = "default", tags: str 
         print(f"Couldn't send the ntfy notification: {e}")
 
 
+def ping_healthcheck(slug: str) -> None:
+    """Tells healthchecks.io that `slug` just finished. It's a dead-man's switch: healthchecks.io sends the
+    alert (through its ntfy integration) when a ping is late, so a server that's down, or a scheduler that
+    stopped, gets noticed too. Each check's period and grace are set on healthchecks.io (README, Monitoring);
+    ?create=1 makes the check on its first ping. HC_PING_KEY is set on the server only."""
+    key = os.getenv("HC_PING_KEY")
+    if not key:
+        return
+    try:
+        urllib.request.urlopen(f"https://hc-ping.com/{key}/{slug}?create=1", timeout=10)
+    except Exception as e:  # a missed ping alerts by itself later; it mustn't fail the run
+        print(f"Couldn't ping healthchecks.io: {e}")
+
+
+def heartbeat(slug: str):
+    """The DAG's last task: pings healthchecks.io once everything before it has succeeded."""
+
+    @task(task_id="heartbeat", retries=0)
+    def ping() -> None:
+        ping_healthcheck(slug)
+
+    return ping()
+
+
 def notify_failure(context) -> None:
     """Every task's on_failure_callback: runs once a task has failed for good (after its retries)."""
     ti = context["ti"]

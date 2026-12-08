@@ -1,0 +1,56 @@
+# Uptime: checks from outside that the server's public services answer (README, Monitoring).
+#
+# Every 15 minutes it fetches the dashboards, Cube's readiness endpoint and the MCP server's health endpoint.
+# - Any failure sends an ntfy notification (secret NTFY_TOPIC).
+# - A clean run pings healthchecks.io (secret HC_PING_KEY). If these runs stop (GitHub disables scheduled
+#   workflows on a public repo after 60 days without commits), the missing pings raise an alert there too.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  SITE: https://145-241-234-226.sslip.io
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch each service
+        id: fetch
+        run: |
+          failed=""
+          for url in "$SITE/" "https://cube.${SITE#https://}/readyz" "https://mcp.${SITE#https://}/healthz"; do
+            # Retries ride out a container restart during a deploy.
+            if curl -fsS -o /dev/null -m 20 --retry 2 --retry-delay 30 --retry-all-errors "$url"; then
+              echo "OK   $url"
+            else
+              echo "DOWN $url"
+              failed="$failed $url"
+            fi
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          [ -z "$failed" ]
+
+      - name: Alert on the phone
+        if: failure() && steps.fetch.outputs.failed != ''
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          FAILED: ${{ steps.fetch.outputs.failed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$NTFY_TOPIC" ] || exit 0
+          curl -fsS -o /dev/null -H "Title: Server down" -H "Priority: high" -H "Tags: rotating_light" \
+            -H "Click: $RUN_URL" -d "Not answering:$FAILED" "https://ntfy.sh/$NTFY_TOPIC"
+
+      - name: Heartbeat
+        env:
+          HC_PING_KEY: ${{ secrets.HC_PING_KEY }}
+        run: |
+          [ -n "$HC_PING_KEY" ] || exit 0
+          curl -fsS -o /dev/null -m 10 --retry 3 "https://hc-ping.com/$HC_PING_KEY/uptime?create=1"
