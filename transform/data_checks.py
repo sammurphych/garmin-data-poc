@@ -58,7 +58,8 @@ def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
             detail = f"{jumps} GPS jumps; best efforts skip those stretches."
         flagged.append({"key": f"activity:{activity_id}", "title": f"Check {name} ({day})", "detail": detail})
     for day, weight, change in weigh_ins:
-        change_text = f"{change:+.1f} kg on the previous weigh-in" if change is not None else "far from the day's lowest"
+        change_text = (f"{change:+.1f} kg on the previous weigh-in" if change is not None
+                       else "far from the day's lowest")
         flagged.append({"key": f"weight:{day}", "title": f"Check the weigh-in on {day}",
                         "detail": f"{weight:.1f} kg, {change_text}. Someone else on the scale?"})
     return {"garmin_days_behind": behind, "flagged": flagged, "raw_shrunk": raw_shrunk(con)}

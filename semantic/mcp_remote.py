@@ -161,7 +161,9 @@ class OnePersonProvider:
             resource=RESOURCE_URL, subject=OWNER,
         )
 
-    async def exchange_authorization_code(self, client: OAuthClientInformationFull, code: AuthorizationCode) -> OAuthToken:
+    async def exchange_authorization_code(
+        self, client: OAuthClientInformationFull, code: AuthorizationCode,
+    ) -> OAuthToken:
         claims = _verify(code.code, "code")
         if not claims or not self._spent_codes.spend(claims["jti"], claims["exp"]):
             raise TokenError("invalid_grant", "authorization code already used")

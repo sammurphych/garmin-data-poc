@@ -276,18 +276,24 @@ GitHub Actions, in one workflow ([`.github/workflows/ci.yml`](.github/workflows/
 
 | Job | Runs when these change | Checks |
 |---|---|---|
+| `lint` | always | the pre-commit hooks ([`.pre-commit-config.yaml`](.pre-commit-config.yaml)): Ruff, a [gitleaks](https://github.com/gitleaks/gitleaks) secrets scan, YAML and TOML syntax, no large files |
 | `python` | `ingest/`, `tests/`, dependencies | the unit tests |
 | `airflow` | `airflow/` | every DAG imports (`airflow/check_dags.py`), with Airflow installed against its constraints |
 | `transform` | `transform/`, dependencies | SQLFluff, then SQLMesh's bot on a pull request, or the prod deploy on main |
 | `cube` | `semantic/`, `transform/` | starts Cube from `semantic/Dockerfile` and queries every member of every cube and view (`semantic/check_cube.py`) |
 | `dashboards` | `dashboards/`, `transform/` | builds the Evidence site, which runs every source query and page |
 | `terraform` | `infra/` | `fmt -check` and `validate` |
+| `ci-ok` | always | that no job above failed: the one check branch protection requires, since skipped jobs pass |
 
 **SQLMesh's bot is the state-based "slim CI".** On a pull request it compares the models with prod's state and builds only the changed ones and everything downstream of them, in an environment `pr_<number>`; the rest is prod's tables, reused. It comments the plan prod would get, with each change marked breaking or not. The `cube` and `dashboards` jobs then run against that environment (they rewrite the schemas to `training__pr_<number>` and so on), so a model change that would break Cube or a dashboard fails the pull request, not production. When the pull request closes, [`pr-closed.yml`](.github/workflows/pr-closed.yml) retires its environment.
 
 **Deploying.** On a push to main, `transform` runs `sqlmesh plan` on prod, which only swaps views to the tables the pull request already built. Once every job has passed, `release` moves the `production` branch to the commit. The server deploys from that branch itself: a systemd timer runs [`airflow/server/deploy.sh`](airflow/server/deploy.sh) every 5 minutes, which fast-forwards the checkout, rebuilds the containers whose files changed (Airflow, Cube, the MCP server) and rebuilds the dashboards if they changed. Nothing outside can reach into the server, and the public repo needs no credentials to pull. A failed deploy sends an ntfy notification. Terraform is applied by hand.
 
-Pushing straight to main works too (the checks run on the push, before the deploy), but only a pull request gets the PR environment and the plan comment.
+**Guardrails.** A ruleset on `main` requires a pull request and a passing `ci-ok`, and blocks force-pushes; the owner can bypass it when needed. The actions are pinned to commit SHAs, so a moved tag can't change what runs with the repo's secrets. [Dependabot](.github/dependabot.yml) opens weekly pull requests for the actions, Python and npm packages, Docker images and the Terraform provider, and each one runs the full CI. Airflow is the exception and is upgraded by hand, together with its constraints. GitHub's secret scanning and push protection reject a pushed token. Locally, `uv run pre-commit install` runs the same hooks on every commit.
+
+To set it up (repo Settings):
+- **Rules > Rulesets:** a branch ruleset for `main` with "Require a pull request", "Require status checks to pass" (`ci-ok`) and "Block force pushes", and yourself in the bypass list.
+- **Code security:** turn on secret scanning and push protection.
 
 ## Infrastructure as code (Terraform)
 

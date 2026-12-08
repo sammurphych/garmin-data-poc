@@ -1,0 +1,72 @@
+# Weekly dependency updates as pull requests, each checked by the full CI before it can merge.
+# Minor and patch updates come grouped, one PR per ecosystem; a major version gets its own PR.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions # the SHA pins in .github/workflows
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv # pyproject.toml and uv.lock
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm # the Evidence dashboards
+    directory: /dashboards
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker # the Airflow, Cube and MCP images
+    directories: [/airflow/server, /semantic]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Airflow is upgraded by hand: its version is pinned with its constraints file in airflow/setup.sh
+      # and CI's airflow job too, which have to move together.
+      - dependency-name: apache/airflow
+
+  - package-ecosystem: docker-compose # Postgres and Caddy
+    directory: /airflow/server
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A Postgres major upgrade needs a dump and restore of Airflow's database, not just a new image.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: terraform # the OCI provider
+    directory: /infra/oracle
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

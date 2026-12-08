@@ -38,7 +38,8 @@ def body_only(sql: str) -> str:
         if header_end is None:
             raise ValueError("MODEL ( header has no closing ');' line")
     header = ["-- " + line for line in lines[: header_end + 1]]
-    body = [MACRO.sub(MACRO_STAND_IN, CALL_MACRO.sub(lambda m: f"{CALL_STAND_IN}{m[1].upper()}(", line)) for line in lines[header_end + 1:]]
+    body = [MACRO.sub(MACRO_STAND_IN, CALL_MACRO.sub(lambda m: f"{CALL_STAND_IN}{m[1].upper()}(", line))
+            for line in lines[header_end + 1:]]
     return "\n".join(header + body)
 
 

@@ -51,7 +51,8 @@ def _request_token(**params) -> dict:
     payload = resp.json()
     # Withings reports errors as HTTP 200 with a non-zero status.
     if payload.get("status") != 0:
-        raise RuntimeError(f"Withings token request failed: status={payload.get('status')} error={payload.get('error')}")
+        raise RuntimeError(
+            f"Withings token request failed: status={payload.get('status')} error={payload.get('error')}")
     return payload["body"]
 
 
@@ -163,7 +164,8 @@ def _wait_for_code_on_clipboard(expected_state: str, timeout_s: int = 300) -> st
     pasted = input("After approving, paste the full address you were redirected to, then press Enter:\n> ")
     code = _code_from_url(pasted, expected_state)
     if not code:
-        sys.exit("That address doesn't match this login attempt (missing code or state mismatch). Run the command again.")
+        sys.exit("That address doesn't match this login attempt (missing code or state mismatch). "
+                 "Run the command again.")
     return code
 
 

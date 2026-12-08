@@ -15,8 +15,8 @@ next samples load.
 from __future__ import annotations
 
 import time
-from datetime import date, datetime, timedelta, timezone
-from typing import Iterator
+from collections.abc import Iterator
+from datetime import UTC, date, datetime, timedelta
 
 import dlt
 from dlt.common import logger
@@ -176,7 +176,7 @@ def garmin_source(
     # activity missing from it was deleted.
     @dlt.resource(name="full_listings", write_disposition="append")
     def full_listings():
-        yield {"table_name": "activities", "listed_at": datetime.now(timezone.utc)}
+        yield {"table_name": "activities", "listed_at": datetime.now(UTC)}
 
     # One row per recorded sample (about one a second) of each activity: elapsed/timer/moving time, distance,
     # heart rate, speed, grade-adjusted speed, elevation, cadence, power, running dynamics. Column names follow

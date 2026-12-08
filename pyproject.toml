@@ -15,6 +15,10 @@ dependencies = [
 dev = [
     "sqlfluff>=3.4",
     "sqlmesh[lsp]>=0.236.4",
+    {include-group = "lint"},
+]
+lint = [  # the pre-commit hooks (.pre-commit-config.yaml), alone so CI's lint job installs only this
+    "pre-commit>=4.7.0",
 ]
 ci = [  # the SQLMesh GitHub Actions bot (.github/workflows/ci.yml)
     "sqlmesh[github]>=0.236.4",
@@ -31,3 +35,12 @@ mcp = [  # also everything the health-mcp Render service installs (uv sync --onl
 package = false
 # cryptography 49+ ships no Intel-Mac wheels, and building it from source needs Rust and Xcode tools.
 constraint-dependencies = ["cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["dashboards", "airflow/home", "airflow/server/state"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, pyupgrade, bugbear. Not import sorting: it would rewrap the hand-wrapped imports.
+select = ["E", "F", "W", "UP", "B"]
