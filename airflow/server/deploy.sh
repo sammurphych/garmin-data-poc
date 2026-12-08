@@ -10,15 +10,24 @@ set -eu
 cd "$(dirname "$0")/../.."
 SERVER=airflow/server
 
+env_value() { sed -n "s/^$1=//p" "$SERVER/.env" 2>/dev/null; }
+
 notify_failure() {
-  topic=$(sed -n 's/^NTFY_TOPIC=//p' "$SERVER/.env" 2>/dev/null)
+  topic=$(env_value NTFY_TOPIC)
   [ -n "$topic" ] && curl -fsS -H "Title: Server deploy failed" -H "Priority: high" \
     -d "deploy.sh failed on $(hostname): journalctl -u health-deploy" "https://ntfy.sh/$topic" >/dev/null
   return 0
 }
 trap 'notify_failure' EXIT
 
-finish() { trap - EXIT; exit 0; }
+# Every run that gets to the end pings healthchecks.io, so a server, timer or deploy that stops gets an alert
+# from there (README, Monitoring).
+finish() {
+  trap - EXIT
+  key=$(env_value HC_PING_KEY)
+  [ -n "$key" ] && curl -fsS -m 10 --retry 3 -o /dev/null "https://hc-ping.com/$key/deploy?create=1" || true
+  exit 0
+}
 
 # Until CI's first run on main there's no production branch, so nothing to deploy.
 git ls-remote --exit-code -q origin production >/dev/null || finish
