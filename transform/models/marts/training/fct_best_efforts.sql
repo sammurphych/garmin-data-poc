@@ -49,8 +49,8 @@ samples AS (
 targets AS (
   SELECT * FROM (
     VALUES
-    ('1 km', 1000.0), ('1 mile', 1609.344), ('5 km', 5000.0), ('10 km', 10000.0),
-    ('Half marathon', 21097.5), ('30 km', 30000.0), ('Marathon', 42195.0)
+      ('1 km', 1000.0), ('1 mile', 1609.344), ('5 km', 5000.0), ('10 km', 10000.0),
+      ('Half marathon', 21097.5), ('30 km', 30000.0), ('Marathon', 42195.0)
   ) AS t (effort, effort_m)  -- noqa: AL05
 ),
 
