@@ -87,6 +87,7 @@ The rest of this README is how to build it yourself.
 | healthchecks.io ping key | `airflow/server/.env` on the server as `HC_PING_KEY`, added by hand | Airflow, `deploy.sh` |
 | MotherDuck tokens, SQLMesh state database URL | GitHub Actions secrets `MOTHERDUCK_TOKEN`, `MOTHERDUCK_READ_TOKEN`, `SQLMESH_STATE_DB_URL` | CI/CD |
 | The ntfy topic, the healthchecks.io ping key | GitHub Actions secrets `NTFY_TOPIC`, `HC_PING_KEY` | the uptime check |
+| The same MotherDuck tokens and state database URL again | GitHub **Dependabot** secrets `MOTHERDUCK_TOKEN`, `MOTHERDUCK_READ_TOKEN`, `SQLMESH_STATE_DB_URL` | CI on Dependabot's pull requests, which GitHub doesn't give the Actions secrets |
 
 `.env` is gitignored (copy it from `.env.example`). The laptop and the Airflow server each have a copy. On the server, Cube and the MCP server don't see it: `airflow/server/service_env.sh` gives each container only the secrets it needs.
 
@@ -312,7 +313,7 @@ GitHub Actions, in one workflow ([`.github/workflows/ci.yml`](.github/workflows/
 
 **Deploying.** On a push to main, `transform` runs `sqlmesh plan` on prod, which only swaps views to the tables the pull request already built. Once every job has passed, `release` moves the `production` branch to the commit. The server deploys from that branch itself: a systemd timer runs [`airflow/server/deploy.sh`](airflow/server/deploy.sh) every 5 minutes, which fast-forwards the checkout, rebuilds the containers whose files changed (Airflow, Cube, the MCP server) and rebuilds the dashboards if they changed. Nothing outside can reach into the server, and the public repo needs no credentials to pull. A failed deploy sends an ntfy notification. Terraform is applied by hand.
 
-**Guardrails.** A ruleset on `main` requires a pull request and a passing `ci-ok`, and blocks force-pushes; the owner can bypass it when needed. The actions are pinned to commit SHAs, so a moved tag can't change what runs with the repo's secrets. [Dependabot](.github/dependabot.yml) opens weekly pull requests for the actions, Python and npm packages, Docker images and the Terraform provider, and each one runs the full CI. Airflow is the exception and is upgraded by hand, together with its constraints. GitHub's secret scanning and push protection reject a pushed token. Locally, `uv run pre-commit install` runs the same hooks on every commit.
+**Guardrails.** A ruleset on `main` requires a pull request and a passing `ci-ok`, and blocks force-pushes; the owner can bypass it when needed. The actions are pinned to commit SHAs, so a moved tag can't change what runs with the repo's secrets. [Dependabot](.github/dependabot.yml) opens weekly pull requests for the actions, Python and npm packages, Docker images and the Terraform provider, and each one runs the full CI, with the warehouse secrets from the Dependabot secrets store. Airflow is the exception and is upgraded by hand, together with its constraints. GitHub's secret scanning and push protection reject a pushed token. Locally, `uv run pre-commit install` runs the same hooks on every commit.
 
 To set it up (repo Settings):
 - **Rules > Rulesets:** a branch ruleset for `main` with "Require a pull request", "Require status checks to pass" (`ci-ok`) and "Block force pushes", and yourself in the bypass list.
