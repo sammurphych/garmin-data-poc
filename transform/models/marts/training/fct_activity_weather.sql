@@ -19,6 +19,7 @@ WITH activities AS (
     w.longitude
   FROM staging.stg_garmin__activities AS a
   INNER JOIN staging.stg_weather__activity_areas AS w ON a.activity_id = w.activity_id
+  WHERE NOT a.is_deleted
 ),
 
 hours AS (

@@ -15,4 +15,5 @@ SELECT
 FROM staging.stg_garmin__activities AS a
 LEFT JOIN intermediate.int_activities_classified AS c ON a.activity_id = c.activity_id
 WHERE a.activity_type ILIKE '%running%'
+  AND NOT a.is_deleted
   AND COALESCE(c.likely_type, 'run') = 'run'

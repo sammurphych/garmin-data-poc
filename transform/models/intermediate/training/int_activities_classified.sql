@@ -33,6 +33,7 @@ WITH activities AS (
     duration_minutes
   FROM staging.stg_garmin__activities
   WHERE distance_km >= 1
+    AND NOT is_deleted
     AND activity_date BETWEEN @start_ds AND @end_ds
 ),
 

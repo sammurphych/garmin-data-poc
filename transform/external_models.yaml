@@ -137,6 +137,7 @@
     fastest_split_21098: DOUBLE
     _landed_file: TEXT
     _loaded_at: TIMESTAMPTZ
+    lactate_threshold_speed: DOUBLE
   gateway: motherduck
 - name: '"raw"."garmin"."activities__split_summaries"'
   columns:
@@ -238,7 +239,8 @@
     body_battery__drained_value: BIGINT
     body_battery__latest_value: BIGINT
     body_battery__feature_version: TEXT
-    body_battery__end_of_day_dynamic_feedback_event__event_timestamp_gmt: TIMESTAMPTZ
+    body_battery__end_of_day_dynamic_feedback_event__event_timestamp_gmt: 
+      TIMESTAMPTZ
     body_battery__end_of_day_dynamic_feedback_event__body_battery_level: TEXT
     body_battery__end_of_day_dynamic_feedback_event__feedback_short_type: TEXT
     body_battery__end_of_day_dynamic_feedback_event__feedback_long_type: TEXT
@@ -294,6 +296,15 @@
     pulse_ox__latest_timestamp_gmt: TIMESTAMPTZ
     pulse_ox__latest_timestamp_local: TIMESTAMPTZ
     calories__consumed_value: BIGINT
+    _landed_file: TEXT
+    _loaded_at: TIMESTAMPTZ
+  gateway: motherduck
+- name: '"raw"."garmin"."full_listings"'
+  columns:
+    table_name: TEXT
+    listed_at: TIMESTAMPTZ
+    _dlt_load_id: TEXT
+    _dlt_id: TEXT
     _landed_file: TEXT
     _loaded_at: TIMESTAMPTZ
   gateway: motherduck
@@ -445,6 +456,15 @@
     time_utc: TIMESTAMPTZ
     latitude: DOUBLE
     longitude: DOUBLE
+    _dlt_load_id: TEXT
+    _dlt_id: TEXT
+    _landed_file: TEXT
+    _loaded_at: TIMESTAMPTZ
+  gateway: motherduck
+- name: '"raw"."withings"."full_listings"'
+  columns:
+    table_name: TEXT
+    listed_at: TIMESTAMPTZ
     _dlt_load_id: TEXT
     _dlt_id: TEXT
     _landed_file: TEXT

@@ -34,4 +34,6 @@ SELECT
   aerobic_training_effect,
   anaerobic_training_effect
 FROM staging.stg_garmin__activities
-WHERE activity_date BETWEEN @start_ds AND @end_ds
+-- Deleted in Garmin: found by the weekly true-up, which then rebuilds this model without them.
+WHERE NOT is_deleted
+  AND activity_date BETWEEN @start_ds AND @end_ds

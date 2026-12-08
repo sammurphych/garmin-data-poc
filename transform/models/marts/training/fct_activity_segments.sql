@@ -23,3 +23,7 @@ SELECT
   elevation_loss_m
 FROM staging.stg_garmin__activity_segments
 WHERE activity_date BETWEEN @start_ds AND @end_ds
+  AND activity_id IN (  -- not deleted in Garmin (found by the weekly true-up, which then rebuilds this model)
+    SELECT activities.activity_id FROM staging.stg_garmin__activities AS activities
+    WHERE NOT activities.is_deleted
+  )
