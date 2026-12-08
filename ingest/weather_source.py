@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
-from typing import Iterable, Iterator
 
 import dlt
 from dlt.sources.helpers import requests

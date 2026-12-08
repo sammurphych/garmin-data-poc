@@ -31,4 +31,5 @@ def get_access_token(api_key: str) -> str:
         for key in ("access_token", "accessToken", "token"):
             if body.get(key):
                 return body[key]
-    raise RuntimeError(f"Unrecognised token response from Garmin (keys: {list(body) if isinstance(body, dict) else type(body)})")
+    keys = list(body) if isinstance(body, dict) else type(body)
+    raise RuntimeError(f"Unrecognised token response from Garmin (keys: {keys})")

@@ -10,7 +10,7 @@ instead, and records that it did (full_listings): staging marks one missing from
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import dlt
 from dlt.sources.helpers import requests
@@ -35,11 +35,11 @@ MEASURE_TYPES = {
 def _to_row(group: dict, tz: str | None) -> dict:
     row = {
         "grpid": group["grpid"],
-        "measured_at": datetime.fromtimestamp(group["date"], tz=timezone.utc),
+        "measured_at": datetime.fromtimestamp(group["date"], tz=UTC),
         "timezone": tz,
         "attrib": group.get("attrib"),
         "deviceid": group.get("deviceid"),
-        "created_at": datetime.fromtimestamp(group["created"], tz=timezone.utc) if group.get("created") else None,
+        "created_at": datetime.fromtimestamp(group["created"], tz=UTC) if group.get("created") else None,
     }
     for m in group.get("measures", []):
         if m["type"] in MEASURE_TYPES:
@@ -72,7 +72,8 @@ def withings_source(true_up: bool = False):
             resp.raise_for_status()
             payload = resp.json()
             if payload.get("status") != 0:
-                raise RuntimeError(f"Withings getmeas failed: status={payload.get('status')} error={payload.get('error')}")
+                raise RuntimeError(
+                    f"Withings getmeas failed: status={payload.get('status')} error={payload.get('error')}")
             body = payload["body"]
             rows = [_to_row(g, body.get("timezone")) for g in body.get("measuregrps", [])
                     if g.get("category") == CATEGORY_REAL]
@@ -85,6 +86,6 @@ def withings_source(true_up: bool = False):
 
     @dlt.resource(name="full_listings", write_disposition="append")
     def full_listings():
-        yield {"table_name": "measures", "listed_at": datetime.now(timezone.utc)}
+        yield {"table_name": "measures", "listed_at": datetime.now(UTC)}
 
     return (measures, full_listings) if true_up else measures

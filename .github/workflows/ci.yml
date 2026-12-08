@@ -44,8 +44,8 @@ jobs:
       dashboards: ${{ steps.filter.outputs.dashboards }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         id: filter
         with:
           filters: |
@@ -75,13 +75,24 @@ jobs:
               - *ci
               - infra/**
 
+  # The pre-commit hooks (.pre-commit-config.yaml) over the whole repo: Python lint, a secrets scan, YAML/TOML.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen --only-group lint
+      - run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
+
   python:
     needs: changes
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
       - run: uv sync --frozen
@@ -93,8 +104,8 @@ jobs:
     if: needs.changes.outputs.airflow == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - name: Install Airflow against its constraints, as airflow/setup.sh does
         run: |
           curl -fsSL -o constraints.txt https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt
@@ -119,8 +130,8 @@ jobs:
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
       SQLMESH_STATE_DB_URL: ${{ secrets.SQLMESH_STATE_DB_URL }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
       - run: uv sync --frozen --group ci
@@ -141,8 +152,8 @@ jobs:
       !failure() && !cancelled() && (needs.changes.outputs.semantic == 'true' || needs.changes.outputs.transform == 'true')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.12"
       - name: Point the cubes at the PR's SQLMesh environment
@@ -178,8 +189,8 @@ jobs:
       run:
         working-directory: dashboards
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -200,21 +211,34 @@ jobs:
     if: needs.changes.outputs.infra == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
       - run: terraform fmt -check -recursive infra
       - run: terraform -chdir=infra/oracle init -backend=false -input=false
       - run: terraform -chdir=infra/oracle validate
 
   # Applying Terraform stays manual (a bad apply could replace the server); everything else deploys from here.
+  # The one check that branch protection requires. Jobs whose files didn't change are skipped, and a skipped
+  # job passes, so this fails only when a job that ran failed or was cancelled.
+  ci-ok:
+    needs: [changes, lint, python, airflow, transform, cube, dashboards, terraform]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          ! echo "$RESULTS" | grep -qE 'failure|cancelled'
+
   release:
-    needs: [changes, python, airflow, transform, cube, dashboards, terraform]
+    needs: [changes, lint, python, airflow, transform, cube, dashboards, terraform]
     if: github.event_name == 'push' && !failure() && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # The whole history, so git can see the push is a fast-forward of the production branch.
           fetch-depth: 0

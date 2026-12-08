@@ -48,7 +48,8 @@ QUERY_TOOL = {
                 "date_range": {"description": "[\"2026-10-01\", \"2026-10-31\"] or a phrase like \"last 7 days\"",
                                "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
                 "filters": {"type": "array", "items": {"type": "object"},
-                            "description": "e.g. [{\"member\": \"training.activity_type\", \"operator\": \"equals\", \"values\": [\"running\"]}]"},
+                            "description": "e.g. [{\"member\": \"training.activity_type\", "
+                                           "\"operator\": \"equals\", \"values\": [\"running\"]}]"},
                 "order": {"type": "object", "description": "e.g. {\"health.calendar_date\": \"asc\"}"},
                 "limit": {"type": "integer"},
             },
@@ -65,7 +66,8 @@ def _compact_semantic_layer() -> str:
         for m in view["measures"]:
             lines.append(f"  measure {m['name']}" + (f" - {m['description']}" if m.get("description") else ""))
         for d in view["dimensions"]:
-            lines.append(f"  dimension {d['name']} ({d['type']})" + (f" - {d['description']}" if d.get("description") else ""))
+            description = f" - {d['description']}" if d.get("description") else ""
+            lines.append(f"  dimension {d['name']} ({d['type']}){description}")
     return "\n".join(lines)
 
 
