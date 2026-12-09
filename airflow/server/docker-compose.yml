@@ -6,6 +6,15 @@
 #   ssh -L 8080:localhost:8080 opc@<server>
 # The only ports open to the internet are SSH and Caddy's 80 and 443.
 
+# The public-facing services (Caddy, Cube, the MCP server) run with as little as they need: a read-only
+# filesystem (with scratch space in memory), no Linux capabilities, and no way to gain privileges. Someone who
+# broke into one couldn't change its code or reach far. Airflow isn't locked down: its tasks write to the repo.
+x-locked-down: &locked-down
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+
 x-airflow: &airflow
   build: .
   image: health-airflow:3.3.2
@@ -111,8 +120,10 @@ services:
 
   # The public web, over HTTPS (Caddyfile). It reads the dashboards from state/www and proxies to Cube and MCP.
   caddy:
+    <<: *locked-down
     image: caddy:2
-    restart: unless-stopped
+    cap_add: [NET_BIND_SERVICE] # to listen on 80 and 443
+    tmpfs: [/tmp]
     ports:
       - "80:80"
       - "443:443"
@@ -126,20 +137,28 @@ services:
 
   # Cube's semantic layer over the marts (semantic/Dockerfile). Only Caddy reaches it, at cube.<SITE_ADDRESS>.
   cube:
+    <<: *locked-down
     build: ../../semantic
     image: health-cube
-    restart: unless-stopped
+    # The image's own non-root user. DuckDB downloads its MotherDuck extension into the home folder at startup
+    # and loads it from there, so that scratch folder belongs to the user and allows running code.
+    user: node
+    tmpfs:
+      - /tmp:uid=1000,gid=1000
+      - /home/node:uid=1000,gid=1000,exec
     env_file: state/cube.env   # written by service_env.sh: the dashboards token and the API secret only
     environment:
       CUBEJS_DB_DUCKDB_DATABASE_PATH: md:health
+      HOME: /home/node
 
   # The MCP server for claude.ai (semantic/Dockerfile.mcp), at mcp.<SITE_ADDRESS>.
   mcp:
     build:
       context: ../..
       dockerfile: semantic/Dockerfile.mcp
-    image: health-mcp
-    restart: unless-stopped
+    <<: *locked-down
+    image: health-mcp     # runs as nobody (semantic/Dockerfile.mcp)
+    tmpfs: [/tmp]
     env_file: state/mcp.env    # the Cube API secret, to sign its queries
     environment:
       CUBE_API_URL: http://cube:4000/cubejs-api/v1
