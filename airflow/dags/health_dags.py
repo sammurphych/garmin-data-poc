@@ -142,8 +142,9 @@ def dashboards():
      tags=["health"])
 def data_checks():
     """Once a day, after the morning load: a phone notification for each newly flagged activity or weigh-in
-    (transform/data_checks.py says what's flagged), and one for each source past its freshness SLA. Flags are
-    suspect data, not failures, so they're normal-priority notifications and the run still succeeds."""
+    (transform/data_checks.py says what's flagged), one for each source past its freshness SLA, and reminders
+    before a secret with a known expiry date (the Garmin API key) stops working. Flags are suspect data, not
+    failures, so they're normal-priority notifications and the run still succeeds."""
 
     @task.bash(cwd=str(REPO_ROOT))
     def check_marts() -> str:
@@ -156,6 +157,12 @@ def data_checks():
             source = stale["source"].title()
             send_ntfy(f"No new {source} data", f"The latest day with {source} data is {stale['days_behind']} "
                       f"days ago (the SLA is {stale['sla_days']}). {stale['hint']}", priority="high", tags="warning")
+        for secret in result.get("expiring_secrets", []):
+            left = secret["days_left"]
+            when = (f"expires in {left} day{'s' if left > 1 else ''}" if left > 0
+                    else "expires today" if left == 0 else "has expired")
+            send_ntfy(f"{secret['secret']} {when}", f"It expires on {secret['expires']}. {secret['hint']}",
+                      priority="high" if left <= 7 else "default", tags="key")
         for t in result.get("raw_shrunk", []):
             send_ntfy("Raw lost rows", f"{t['table']} has {t['rows']} rows but {t['appended']} were appended. "
                       "Raw is append-only: rebuild it from the landing bucket.", priority="high", tags="warning")

@@ -1,4 +1,4 @@
-"""The freshness SLAs in transform/data_checks.py.
+"""The freshness SLAs and secret expiry reminders in transform/data_checks.py.
 
     uv run python -m unittest discover tests
 """
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date
 
 import duckdb
 
@@ -24,6 +25,38 @@ class StaleSourcesTest(unittest.TestCase):
 
     def test_a_source_with_no_data_yet_is_not_stale(self):
         self.assertEqual(data_checks.stale_sources({"garmin": None, "withings": None}), [])
+
+
+class ExpiringSecretsTest(unittest.TestCase):
+    TODAY = date(2027, 11, 1)
+
+    def due(self, expires: date | None) -> list[int]:
+        return [s["days_left"] for s in data_checks.expiring_secrets({"GARMIN_API_KEY": expires}, self.TODAY)]
+
+    def test_reminds_on_the_reminder_days(self):
+        self.assertEqual(self.due(date(2027, 12, 1)), [30])
+        self.assertEqual(self.due(date(2027, 11, 8)), [7])
+        self.assertEqual(self.due(date(2027, 11, 2)), [1])
+
+    def test_quiet_between_reminder_days(self):
+        self.assertEqual(self.due(date(2027, 11, 21)), [])  # 20 days left
+        self.assertEqual(self.due(date(2028, 6, 1)), [])
+
+    def test_every_day_once_expired(self):
+        self.assertEqual(self.due(date(2027, 11, 1)), [0])
+        self.assertEqual(self.due(date(2027, 10, 20)), [-12])
+
+    def test_no_expiry_date_no_reminder(self):
+        self.assertEqual(self.due(None), [])
+
+    def test_expiry_dates_from_the_environment(self):
+        self.assertEqual(data_checks.expiry_dates({"GARMIN_API_KEY_EXPIRES": "2027-11-30"}),
+                         {"GARMIN_API_KEY": date(2027, 11, 30)})
+        self.assertEqual(data_checks.expiry_dates({}), {"GARMIN_API_KEY": None})
+
+    def test_a_malformed_date_fails_loudly(self):
+        with self.assertRaises(ValueError):
+            data_checks.expiry_dates({"GARMIN_API_KEY_EXPIRES": "30/11/2027"})
 
 
 class FreshnessQueriesTest(unittest.TestCase):
@@ -49,9 +82,11 @@ class FreshnessQueriesTest(unittest.TestCase):
         self.con.close()
 
     def test_garmin_counts_from_the_last_day_with_steps(self):
-        result = data_checks.run_checks(self.con)
+        result = data_checks.run_checks(self.con, environ={"GARMIN_API_KEY_EXPIRES": "2027-11-08"},
+                                        today=date(2027, 11, 1))
         self.assertEqual([(s["source"], s["days_behind"]) for s in result["stale_sources"]], [("garmin", 5)])
         self.assertEqual(result["flagged"], [])
+        self.assertEqual([s["days_left"] for s in result["expiring_secrets"]], [7])
 
 
 if __name__ == "__main__":
