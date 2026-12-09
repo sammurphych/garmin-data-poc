@@ -60,6 +60,7 @@ two separate stores, and Dependabot's pull requests only see the second.
 | `HC_PING_KEY` | no | server `airflow/server/.env`, GitHub Actions | containers |
 | OCI API key (Terraform) | no | laptop `~/.oci/` | nothing |
 | SSH key for `opc@` the server | no | laptop `~/.ssh/`, server `~/.ssh/authorized_keys`, [`infra/oracle/ssh/opc.pub`](../infra/oracle/ssh/opc.pub) | nothing |
+| The backups' age key | no | private key: your password manager; public key: [`airflow/server/backup.pub`](../airflow/server/backup.pub) | nothing |
 | Airflow's own (`POSTGRES_PASSWORD`, `FERNET_KEY`, `JWT_SECRET`, `API_SECRET_KEY`, the admin password) | no | server `airflow/server/.env`, `state/passwords.json` | see below |
 
 ### Garmin API key
@@ -166,6 +167,15 @@ token so that Cube and the dashboards never hold the pipeline's token. In CI the
 4. Replace [`infra/oracle/ssh/opc.pub`](../infra/oracle/ssh/opc.pub) with it, so a rebuilt server gets the
    new key. Terraform ignores the key on the running instance, so this changes nothing today.
 5. Remove the old key from `authorized_keys`.
+
+### The backups' age key
+
+1. `age-keygen -o health-backup.key`, then commit the new public key as `airflow/server/backup.pub`.
+2. Once that's deployed, new backups are encrypted to the new key.
+3. Keep the old private key until the last backup made with it is past its 30 days.
+
+A leaked private key only exposes backups made with it, so it's the same secrets as the `.env` files: rotate
+those too.
 
 ### Airflow's own secrets
 

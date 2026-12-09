@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the health server every night
+
+[Timer]
+# 02:30 UTC: after the evening's loads, before the Sunday 03:00 true-up. Persistent: a run missed while the
+# server was off happens at the next boot.
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

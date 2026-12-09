@@ -293,6 +293,7 @@ From outside, [`.github/workflows/uptime.yml`](.github/workflows/uptime.yml) fet
 | `data-checks` | the `data_checks` DAG, 09:00 UTC | 1 day | 2 h |
 | `true-up` | the `true_up` DAG, Sunday 03:00 UTC | 7 days | 1 day |
 | `uptime` | the uptime workflow, every 15 minutes | 15 min | 1 h |
+| `backup` | `backup.sh`, 02:30 UTC | 1 day | 2 h |
 
 **Setup.** Create a healthchecks.io project and add its ntfy integration with the same topic. Copy the project's ping key into `airflow/server/.env` as `HC_PING_KEY`, and into the GitHub secrets `HC_PING_KEY` and `NTFY_TOPIC`. Each check is created on its first ping (`?create=1`); then set its period and grace as above.
 
@@ -320,6 +321,27 @@ GitHub Actions, in one workflow ([`.github/workflows/ci.yml`](.github/workflows/
 To set it up (repo Settings):
 - **Rules > Rulesets:** a branch ruleset for `main` with "Require a pull request", "Require status checks to pass" (`ci-ok`) and "Block force pushes", and yourself in the bypass list.
 - **Code security:** turn on secret scanning and push protection.
+
+## Backups
+
+Almost everything rebuilds by itself:
+- **The data:** raw is replayed from the landing bucket, and the marts are rebuilt from raw.
+- **dlt's state** is kept in that bucket too.
+- **The Withings token** is in the state database.
+
+What only the server has is backed up every night by [`airflow/server/backup.sh`](airflow/server/backup.sh), at 02:30 UTC through the `health-backup` timer:
+- both `.env` files
+- the Airflow login
+- a dump of Airflow's database: its run history, and the Variables the DAGs keep
+
+The backup is encrypted with [age](https://age-encryption.org) to the public key in `airflow/server/backup.pub` before it leaves the server, then uploaded to the `health-backups` bucket ([`infra/oracle/backups.tf`](infra/oracle/backups.tf)), which keeps each backup for 30 days. The private key never goes near the server, so the server can write backups but can't read them. The pipeline's user can only *create* objects in that bucket, so a compromised server can't delete its own backups either. A failed backup sends an ntfy alert, and a missing one shows up on healthchecks.io.
+
+**Setup.**
+1. On the laptop, run `brew install age`, then `age-keygen -o health-backup.key`.
+2. Keep that key file in your password manager, not in the repo.
+3. Commit the public key it prints (`age1...`) as `airflow/server/backup.pub`.
+
+To restore, follow the steps at the top of `backup.sh`; [docs/rebuild.md](docs/rebuild.md) has the whole server rebuild.
 
 ## Infrastructure as code (Terraform)
 

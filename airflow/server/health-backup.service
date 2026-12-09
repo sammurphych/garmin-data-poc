@@ -1,0 +1,11 @@
+# Runs backup.sh once; health-backup.timer starts it every night. install.sh fills in @USER@ and @DIR@.
+[Unit]
+Description=Back up the health server's secrets and Airflow database
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+# Through sh: Oracle Linux's SELinux doesn't let systemd execute a file in a home folder directly.
+ExecStart=/bin/sh @DIR@/backup.sh
