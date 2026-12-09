@@ -1,37 +1,36 @@
-# Weekly dependency updates as pull requests, each checked by the full CI before it can merge.
-# Minor and patch updates come grouped, one PR per ecosystem; a major version gets its own PR.
+# Monthly dependency updates (on the 1st), each ecosystem's in one pull request, checked by the full CI before it
+# can merge. Major versions are grouped in too; if one breaks its group, comment
+# "@dependabot ignore <dependency> major version" on the PR and the rest goes through.
+# Security fixes don't wait for this: GitHub's security updates open their own PRs when an alert appears.
 version: 2
 
 updates:
   - package-ecosystem: github-actions # the SHA pins in .github/workflows
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
 
   - package-ecosystem: uv # pyproject.toml and uv.lock
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
 
   - package-ecosystem: npm # the Evidence dashboards
     directory: /dashboards
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
     ignore:
       # Evidence's Svelte tooling (svelte-preprocess, svelte2tsx) needs TypeScript 5, so a TypeScript major
       # fails npm ci. It moves with an Evidence upgrade instead.
@@ -41,12 +40,11 @@ updates:
   - package-ecosystem: docker # the Airflow, Cube and MCP images
     directories: [/airflow/server, /semantic]
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
     ignore:
       # Airflow is upgraded by hand: its version is pinned with its constraints file in airflow/setup.sh
       # and CI's airflow job too, which have to move together.
@@ -55,12 +53,11 @@ updates:
   - package-ecosystem: docker-compose # Postgres and Caddy
     directory: /airflow/server
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
     ignore:
       # A Postgres major upgrade needs a dump and restore of Airflow's database, not just a new image.
       - dependency-name: postgres
@@ -69,9 +66,8 @@ updates:
   - package-ecosystem: terraform # the OCI provider
     directory: /infra/oracle
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "06:00"
     groups:
-      minor-and-patch:
-        update-types: [minor, patch]
+      monthly:
+        patterns: ["*"]
