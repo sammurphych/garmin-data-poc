@@ -15,6 +15,9 @@ REPO="$(cd ../.. && pwd)"
 [ -f "$REPO/.env" ] || { echo "Copy the pipeline's .env to $REPO/.env first (scp from the laptop)."; exit 1; }
 chmod 600 "$REPO/.env"
 
+# Security updates for the operating system, installed automatically every day (no reboots).
+./os_updates.sh
+
 # A 2 GB swap file, so a memory spike (the first venv build, a big SQLMesh run) slows down instead of crashing.
 if ! swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
