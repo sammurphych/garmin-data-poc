@@ -1,6 +1,6 @@
 # Cube Core over the SQLMesh marts in MotherDuck, on the Oracle server (airflow/server/docker-compose.yml) and
 # in CI's Cube check. Secrets (CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN, CUBEJS_API_SECRET) come from the environment.
-FROM cubejs/cube:v1.8.21
+FROM cubejs/cube:v1.8.37
 
 # The MotherDuck extension talks gRPC over TLS and looks for root certificates at
 # /usr/share/grpc/roots.pem, which this image lacks ("Could not get default pem root
