@@ -91,7 +91,7 @@ The rest of this README is how to build it yourself.
 
 `.env` is gitignored (copy it from `.env.example`). The laptop and the Airflow server each have a copy. On the server, Cube and the MCP server don't see it: `airflow/server/service_env.sh` gives each container only the secrets it needs.
 
-To replace a secret after a leak, or before it expires, follow [docs/secrets.md](docs/secrets.md). It lists each secret's places and what to restart, and covers [`airflow/server/set_secret.sh`](airflow/server/set_secret.sh), which sets a value without it showing on screen. The Garmin API key is the one secret that expires by itself (after a year). Put its expiry date in `.env` as `GARMIN_API_KEY_EXPIRES`, and the `data_checks` DAG sends reminders from 30 days before.
+If the server or the warehouse is lost, [docs/rebuild.md](docs/rebuild.md) has the steps to rebuild it. To replace a secret after a leak, or before it expires, follow [docs/secrets.md](docs/secrets.md). It lists each secret's places and what to restart, and covers [`airflow/server/set_secret.sh`](airflow/server/set_secret.sh), which sets a value without it showing on screen. The Garmin API key is the one secret that expires by itself (after a year). Put its expiry date in `.env` as `GARMIN_API_KEY_EXPIRES`, and the `data_checks` DAG sends reminders from 30 days before.
 
 ## Setup
 
