@@ -10,22 +10,15 @@ set -eu
 cd "$(dirname "$0")/../.."
 SERVER=airflow/server
 
-env_value() { sed -n "s/^$1=//p" "$SERVER/.env" 2>/dev/null; }
+. "$SERVER/alerts.sh"
 
-notify_failure() {
-  topic=$(env_value NTFY_TOPIC)
-  [ -n "$topic" ] && curl -fsS -H "Title: Server deploy failed" -H "Priority: high" \
-    -d "deploy.sh failed on $(hostname): journalctl -u health-deploy" "https://ntfy.sh/$topic" >/dev/null
-  return 0
-}
-trap 'notify_failure' EXIT
+trap 'ntfy "Server deploy failed" "deploy.sh failed on $(hostname): journalctl -u health-deploy"' EXIT
 
 # Every run that gets to the end pings healthchecks.io, so a server, timer or deploy that stops gets an alert
 # from there (README, Monitoring).
 finish() {
   trap - EXIT
-  key=$(env_value HC_PING_KEY)
-  [ -n "$key" ] && curl -fsS -m 10 --retry 3 -o /dev/null "https://hc-ping.com/$key/deploy?create=1" || true
+  hc_ping deploy
   exit 0
 }
 

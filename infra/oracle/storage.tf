@@ -89,13 +89,13 @@ resource "oci_identity_policy" "landing" {
 
 # An upload that fails halfway leaves its parts behind, and only a delete (which the pipeline may not do) cleans
 # them up. Oracle does it instead, after a day. Lifecycle rules run as the Object Storage service, so it needs
-# its own permission.
+# its own permission, here and for the backups bucket's 30-day expiry (backups.tf).
 resource "oci_identity_policy" "object_storage_lifecycle" {
   compartment_id = local.compartment_id
   name           = "object-storage-lifecycle"
-  description    = "Lets Object Storage run the landing bucket's lifecycle rules"
+  description    = "Lets Object Storage run the landing and backups buckets' lifecycle rules"
   statements = [
-    "Allow service objectstorage-${local.region} to manage object-family in tenancy where target.bucket.name = '${local.landing_bucket}'",
+    "Allow service objectstorage-${local.region} to manage object-family in tenancy where any {target.bucket.name = '${local.landing_bucket}', target.bucket.name = '${local.backups_bucket}'}",
   ]
 
   lifecycle {

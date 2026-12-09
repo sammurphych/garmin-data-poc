@@ -15,6 +15,19 @@ REPO="$(cd ../.. && pwd)"
 [ -f "$REPO/.env" ] || { echo "Copy the pipeline's .env to $REPO/.env first (scp from the laptop)."; exit 1; }
 chmod 600 "$REPO/.env"
 
+# age, which encrypts the nightly backups (backup.sh): a pinned release, checked against its checksum.
+AGE_VERSION=v1.4.0
+AGE_SHA256_ARM64=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436
+if [ "$(/usr/local/bin/age --version 2>/dev/null)" != "$AGE_VERSION" ]; then
+  [ "$(uname -m)" = aarch64 ] || { echo "install.sh pins age for arm64 only: add this machine's checksum." >&2; exit 1; }
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/age.tar.gz" "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-arm64.tar.gz"
+  echo "$AGE_SHA256_ARM64  $tmp/age.tar.gz" | sha256sum -c -
+  tar -xzf "$tmp/age.tar.gz" -C "$tmp"
+  sudo install -m 755 "$tmp/age/age" /usr/local/bin/age
+  rm -rf "$tmp"
+fi
+
 # A 2 GB swap file, so a memory spike (the first venv build, a big SQLMesh run) slows down instead of crashing.
 if ! swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
@@ -78,12 +91,16 @@ fi
 ./service_env.sh
 $DOCKER compose up -d --build
 
-# Pull-based deploys: every 5 minutes deploy.sh brings the server up to the production branch, which CI moves
-# once a commit on main has passed every check. Logs: journalctl -u health-deploy
-sudo cp health-deploy.timer /etc/systemd/system/
-sed -e "s|@USER@|$USER|" -e "s|@DIR@|$(pwd)|" health-deploy.service | sudo tee /etc/systemd/system/health-deploy.service >/dev/null
+# The server's timers:
+#   health-deploy, every 5 minutes: deploy.sh brings the server up to the production branch, which CI moves once
+#     a commit on main has passed every check. Logs: journalctl -u health-deploy
+#   health-backup, nightly: backup.sh, the encrypted backup. Logs: journalctl -u health-backup
+for unit in health-deploy health-backup; do
+  sudo cp "$unit.timer" /etc/systemd/system/
+  sed -e "s|@USER@|$USER|" -e "s|@DIR@|$(pwd)|" "$unit.service" | sudo tee "/etc/systemd/system/$unit.service" >/dev/null
+done
 sudo systemctl daemon-reload
-sudo systemctl enable --now health-deploy.timer
+sudo systemctl enable --now health-deploy.timer health-backup.timer
 echo
 echo "Airflow is starting (the first start builds the pipeline's venv, a few minutes)."
 echo "From the laptop:  ssh -L 8080:localhost:8080 $USER@<this server>   then open http://localhost:8080"
