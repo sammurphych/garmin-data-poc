@@ -15,19 +15,6 @@ REPO="$(cd ../.. && pwd)"
 [ -f "$REPO/.env" ] || { echo "Copy the pipeline's .env to $REPO/.env first (scp from the laptop)."; exit 1; }
 chmod 600 "$REPO/.env"
 
-# age, which encrypts the nightly backups (backup.sh): a pinned release, checked against its checksum.
-AGE_VERSION=v1.4.0
-AGE_SHA256_ARM64=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436
-if [ "$(/usr/local/bin/age --version 2>/dev/null)" != "$AGE_VERSION" ]; then
-  [ "$(uname -m)" = aarch64 ] || { echo "install.sh pins age for arm64 only: add this machine's checksum." >&2; exit 1; }
-  tmp=$(mktemp -d)
-  curl -fsSL -o "$tmp/age.tar.gz" "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-arm64.tar.gz"
-  echo "$AGE_SHA256_ARM64  $tmp/age.tar.gz" | sha256sum -c -
-  tar -xzf "$tmp/age.tar.gz" -C "$tmp"
-  sudo install -m 755 "$tmp/age/age" /usr/local/bin/age
-  rm -rf "$tmp"
-fi
-
 # A 2 GB swap file, so a memory spike (the first venv build, a big SQLMesh run) slows down instead of crashing.
 if ! swapon --show | grep -q /swapfile; then
   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
@@ -48,6 +35,19 @@ if ! command -v docker >/dev/null; then
 fi
 # The first run adds us to the docker group, which only applies to new logins, so use sudo until then.
 DOCKER="docker"; docker info >/dev/null 2>&1 || DOCKER="sudo docker"
+
+# age, which encrypts the nightly backups (backup.sh): a pinned release, checked against its checksum.
+AGE_VERSION=v1.4.0
+AGE_SHA256_ARM64=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436
+if [ "$(/usr/local/bin/age --version 2>/dev/null)" != "$AGE_VERSION" ]; then
+  [ "$(uname -m)" = aarch64 ] || { echo "install.sh pins age for arm64 only: add this machine's checksum." >&2; exit 1; }
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/age.tar.gz" "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-arm64.tar.gz"
+  echo "$AGE_SHA256_ARM64  $tmp/age.tar.gz" | sha256sum -c -
+  tar -xzf "$tmp/age.tar.gz" -C "$tmp"
+  sudo install -m 755 "$tmp/age/age" /usr/local/bin/age
+  rm -rf "$tmp"
+fi
 
 # Airflow's own secrets, generated once. Compose reads this .env; the pipeline's is the repo's.
 if [ ! -f .env ]; then
