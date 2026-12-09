@@ -48,7 +48,8 @@ two separate stores, and Dependabot's pull requests only see the second.
 | Secret | Expires | Lives in | Restart |
 |---|---|---|---|
 | `GARMIN_API_KEY` | **after 1 year** | laptop `.env`, server `.env` | nothing |
-| `MOTHERDUCK_TOKEN` (read/write) | when you choose one | laptop `.env`, server `.env`, GitHub Actions + Dependabot | nothing |
+| `MOTHERDUCK_TOKEN` (read/write: the pipeline's) | when you choose one | laptop `.env`, server `.env` | nothing |
+| `MOTHERDUCK_TOKEN` (read/write: CI's own, a different token) | when you choose one | GitHub Actions + Dependabot | nothing |
 | `MOTHERDUCK_READ_TOKEN` (dashboards, Cube) | when you choose one | laptop `.env`, server `.env`, GitHub Actions + Dependabot | containers |
 | `SQLMESH_STATE_DB_URL` (Neon password) | no | laptop `.env`, server `.env`, GitHub Actions + Dependabot | nothing |
 | `LANDING_ACCESS_KEY_ID` / `LANDING_SECRET_ACCESS_KEY` | no | laptop `.env`, server `.env` | nothing |
@@ -74,10 +75,16 @@ two separate stores, and Dependabot's pull requests only see the second.
 
 ### MotherDuck tokens
 
+CI has its own read/write token, a different one from the pipeline's, under the same name in GitHub. A leak
+from CI (a log, or an action you didn't mean to trust) is then fixed by replacing CI's token alone, with the
+server untouched, and the other way round. On MotherDuck's free plan every token can do everything, so this
+doesn't limit what a leaked token can do. It only means each one can be revoked by itself.
+
 - **Issue:** MotherDuck → Settings → Access tokens → create one. You can give it an expiry.
 - **Update:** set it in every place in its row.
 - **Check:**
-  - read/write token: trigger `transform` in Airflow, and re-run CI on any open PR
+  - the pipeline's read/write token: trigger `transform` in Airflow
+  - CI's read/write token: re-run CI on any open PR
   - read token: trigger `dashboards`, and run `semantic/check_cube.py` against the server
 - **Revoke** the old token in MotherDuck.
 - If you give a token an expiry, add it to `EXPIRING_SECRETS` with its own `_EXPIRES` date, so it gets
