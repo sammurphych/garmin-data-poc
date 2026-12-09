@@ -18,5 +18,6 @@ airflow/server/state/
 infra/**/.terraform/
 infra/**/terraform.tfstate*
 infra/**/terraform.tfvars
+infra/**/backend.hcl
 infra/**/*.tfplan
 landing/

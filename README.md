@@ -328,10 +328,11 @@ To set it up (repo Settings):
 ```bash
 # once: an API key from the Oracle console (My profile → API keys) in ~/.oci/config, and the tenancy OCID
 cp infra/oracle/terraform.tfvars.example infra/oracle/terraform.tfvars
-cd infra/oracle && terraform init
+cp infra/oracle/backend.hcl.example infra/oracle/backend.hcl   # then set the namespace in it
+cd infra/oracle && terraform init -backend-config=backend.hcl
 terraform plan     # expect "No changes"
 ```
-The state is a local file (`terraform.tfstate`, gitignored, like the tfvars), so it lives on the laptop; keep a copy, or move it to an OCI Object Storage backend (free) to share it between machines.
+**State.** Terraform's state is in the `health-tfstate` bucket (`state.tf`), not on the laptop. It has versioning on, so every earlier state can be restored, and Terraform locks it while a plan or apply runs. Any machine with the API key and `backend.hcl` works on the same state. The bucket is made by this same configuration. That's safe because it has `prevent_destroy`, so no apply can delete the state it's stored in. A new setup creates it first: comment out the `backend` block, `terraform apply -target=oci_objectstorage_bucket.tfstate`, restore the block, then `terraform init -migrate-state -backend-config=backend.hcl`.
 
 ## Notes and limits
 - The Garmin Personal API is read-only and covers your own data only. Rate limits aren't published, so the client pauses 0.5s between calls. Max ranges are 1 year (daily summaries), 31 days (sleep) and 28 days (HRV, conservative).
