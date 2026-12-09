@@ -32,6 +32,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Evidence's Svelte tooling (svelte-preprocess, svelte2tsx) needs TypeScript 5, so a TypeScript major
+      # fails npm ci. It moves with an Evidence upgrade instead.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker # the Airflow, Cube and MCP images
     directories: [/airflow/server, /semantic]
