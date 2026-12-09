@@ -5,7 +5,8 @@
 Prints one line of JSON (the last line is what Airflow's bash task passes on):
     {"stale_sources": [{"source": "garmin", "days_behind": 3, "sla_days": 2, "hint": "..."}],
      "flagged": [{"key": "activity:123", "title": "...", "detail": "..."}],
-     "raw_shrunk": [{"table": "raw.garmin.sleep", "rows": 10, "appended": 12}]}
+     "raw_shrunk": [{"table": "raw.garmin.sleep", "rows": 10, "appended": 12}],
+     "expiring_secrets": [{"secret": "GARMIN_API_KEY", "expires": "2027-11-30", "days_left": 14, "hint": "..."}]}
 
 - stale_sources: sources whose newest data is older than its freshness SLA (FRESHNESS below). A failing
   task already alerts, so this catches the quiet failures: a load that succeeds but brings nothing.
@@ -13,6 +14,8 @@ Prints one line of JSON (the last line is what Airflow's bash task passes on):
   body.fct_weight_daily flag. The DAG remembers the keys it has already sent, so each is sent once.
 - raw_shrunk: raw tables with fewer rows than their manifest (_loaded_files) says were appended.
   Raw is append-only, so any entry means something removed rows outside ingest/load_raw.py.
+- expiring_secrets: secrets with a known expiry date (EXPIRING_SECRETS below) that expire within 30 days,
+  on the days worth a reminder (REMIND_AT_DAYS_LEFT), and every day once they've expired.
 
 The SQLMesh audits catch data that's wrong (and stop the run); these catch data that's real but suspect.
 """
@@ -21,6 +24,8 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 
 import duckdb
@@ -45,6 +50,36 @@ FRESHNESS = {
 }
 
 
+# Secrets that stop working on a known date. Each one's expiry date (YYYY-MM-DD) is in .env as <SECRET>_EXPIRES,
+# set when the secret is issued; how to replace each is in docs/secrets.md.
+EXPIRING_SECRETS = {
+    "GARMIN_API_KEY": "Create a new key in Garmin Connect (Personal API), then update GARMIN_API_KEY and "
+                      "GARMIN_API_KEY_EXPIRES in .env on the server and the laptop (docs/secrets.md).",
+}
+# A reminder 30, 14 and 7 days before, then each of the last 3 days, then every day once it has expired.
+REMIND_AT_DAYS_LEFT = {30, 14, 7, 3, 2, 1}
+
+
+def expiry_dates(environ: Mapping[str, str]) -> dict[str, date | None]:
+    """Each expiring secret's expiry date from <SECRET>_EXPIRES (None: not set). A malformed date raises, so a
+    typo fails the check loudly instead of silently turning the reminder off."""
+    return {secret: date.fromisoformat(environ[f"{secret}_EXPIRES"]) if environ.get(f"{secret}_EXPIRES") else None
+            for secret in EXPIRING_SECRETS}
+
+
+def expiring_secrets(expires: dict[str, date | None], today: date) -> list[dict]:
+    """The secrets due a reminder today, given each one's expiry date (None: unknown, so never reminded)."""
+    due = []
+    for secret, expiry in expires.items():
+        if expiry is None:
+            continue
+        days_left = (expiry - today).days
+        if days_left in REMIND_AT_DAYS_LEFT or days_left <= 0:
+            due.append({"secret": secret, "expires": expiry.isoformat(), "days_left": days_left,
+                        "hint": EXPIRING_SECRETS[secret]})
+    return due
+
+
 def stale_sources(days_behind: dict[str, int | None]) -> list[dict]:
     """The sources past their SLA, given how many days old each one's newest data is (None: no data yet)."""
     return [
@@ -55,7 +90,8 @@ def stale_sources(days_behind: dict[str, int | None]) -> list[dict]:
     ]
 
 
-def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
+def run_checks(con: duckdb.DuckDBPyConnection, environ: Mapping[str, str] = os.environ,
+               today: date | None = None) -> dict:
     # Days counted from the warehouse's current_date (UTC), so the laptop's time zone doesn't matter.
     days_behind = {source: con.sql(f"select current_date - ({check['latest']})").fetchone()[0]
                    for source, check in FRESHNESS.items()}
@@ -87,7 +123,8 @@ def run_checks(con: duckdb.DuckDBPyConnection) -> dict:
                        else "far from the day's lowest")
         flagged.append({"key": f"weight:{day}", "title": f"Check the weigh-in on {day}",
                         "detail": f"{weight:.1f} kg, {change_text}. Someone else on the scale?"})
-    return {"stale_sources": stale_sources(days_behind), "flagged": flagged, "raw_shrunk": raw_shrunk(con)}
+    return {"stale_sources": stale_sources(days_behind), "flagged": flagged, "raw_shrunk": raw_shrunk(con),
+            "expiring_secrets": expiring_secrets(expiry_dates(environ), today or date.today())}
 
 
 def raw_shrunk(con: duckdb.DuckDBPyConnection) -> list[dict]:
