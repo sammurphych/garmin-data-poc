@@ -337,7 +337,7 @@ What only the server has is backed up every night by [`airflow/server/backup.sh`
 The backup is encrypted with [age](https://age-encryption.org) to the public key in `airflow/server/backup.pub` before it leaves the server, then uploaded to the `health-backups` bucket ([`infra/oracle/backups.tf`](infra/oracle/backups.tf)), which keeps each backup for 30 days. The private key never goes near the server, so the server can write backups but can't read them. The pipeline's user can only *create* objects in that bucket, so a compromised server can't delete its own backups either. A failed backup sends an ntfy alert, and a missing one shows up on healthchecks.io.
 
 **Setup.**
-1. On the laptop, run `brew install age`, then `age-keygen -o health-backup.key`.
+1. On the laptop, install [age](https://github.com/FiloSottile/age/releases) (`brew install age`, or the release's `age` and `age-keygen` binaries in `~/.local/bin`), then run `age-keygen -o health-backup.key`. Version 1.4 makes a post-quantum key (`age1pq1…`), which the plain `age` binary encrypts to without a plugin.
 2. Keep that key file in your password manager, not in the repo.
 3. Commit the public key it prints (`age1...`) as `airflow/server/backup.pub`.
 
