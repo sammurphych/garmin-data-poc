@@ -14,6 +14,8 @@ SITE_DIR="${SITE_DIR:?set SITE_DIR to the folder Caddy serves}"
 # The dashboards' own MotherDuck token, not the pipeline's read/write one.
 export EVIDENCE_SOURCE__motherduck__token="${MOTHERDUCK_READ_TOKEN:?}"
 npm run sources
+# Evidence leaves old files in build/, so a renamed or deleted page would still be published.
+rm -rf build
 npm run build
 
 release="$(date -u +%Y%m%dT%H%M%SZ)"
