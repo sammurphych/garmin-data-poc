@@ -21,12 +21,16 @@ SELECT
   start_time_local,
   start_time_utc,
   distance_km,
+  distance_km / @km_per_mile AS distance_mi,
   duration_minutes,
   moving_minutes,
   elevation_gain_m,
   CASE WHEN distance_km > 0 AND activity_type ILIKE '%running%'
       THEN moving_minutes / distance_km
-  END AS pace_min_per_km,
+  END                        AS pace_min_per_km,
+  CASE WHEN distance_km > 0 AND activity_type ILIKE '%running%'
+      THEN moving_minutes / (distance_km / @km_per_mile)
+  END                        AS pace_min_per_mi,
   avg_hr,
   max_hr,
   calories,
