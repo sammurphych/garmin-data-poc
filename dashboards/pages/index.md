@@ -5,6 +5,9 @@ title: Running
 Best efforts are the fastest stretch of each distance inside any run, from the per-second recordings,
 so a half marathon also sets a best 5 km and 10 km. Rides recorded as runs are left out.
 
+<!-- Charts get times and paces in days, because fmt="[m]:ss" (Excel's time format) reads a number as days.
+     So 3.96 min/km shows as 3:58. echartsOptions puts the axis ticks on whole steps, such as every 15 seconds. -->
+
 ## Personal bests
 
 ```sql pbs
@@ -47,16 +50,25 @@ select effort from motherduck.best_efforts group by effort order by min(effort_k
 ```sql yearly
 select
   year(activity_date)        as year,
-  min(best_seconds) / 60.0   as best_minutes,
-  min(pace_min_per_km)       as best_pace,
-  count(*)                   as runs
+  min(best_seconds) / 86400  as best_time,
+  count(*)                   as runs,
+  -- A tick step that gives about 5 ticks from zero to the slowest year's best.
+  case
+    when max(min(best_seconds)) over () <= 300  then 60
+    when max(min(best_seconds)) over () <= 900  then 180
+    when max(min(best_seconds)) over () <= 1800 then 300
+    when max(min(best_seconds)) over () <= 3600 then 600
+    when max(min(best_seconds)) over () <= 7200 then 1200
+    else 1800
+  end / 86400                as tick
 from motherduck.best_efforts
 where effort = '${inputs.effort.value}'
 group by 1
 order by 1
 ```
 
-<BarChart data={yearly} x=year y=best_minutes xType=category yAxisTitle="minutes" title="Fastest {inputs.effort.value} each year" />
+<BarChart data={yearly} x=year y=best_time xType=category yFmt="[<0.041666666][m]:ss;[h]:mm:ss" yAxisTitle="time" title="Fastest {inputs.effort.value} each year"
+  echartsOptions={{ yAxis: { interval: yearly[0]?.tick } }} />
 
 ## Pace and heat
 
@@ -65,7 +77,7 @@ order by 1
 select
   floor(avg_feels_like_c / 5) * 5                                             as band_start,
   printf('%d to %d °C', (floor(avg_feels_like_c / 5) * 5)::int, (floor(avg_feels_like_c / 5) * 5 + 5)::int) as feels_like,
-  median(pace_min_per_km)                                                     as median_pace,
+  median(pace_min_per_km) / 1440                                              as median_pace,
   median(avg_hr)                                                              as median_hr,
   count(*)                                                                    as runs
 from motherduck.run_weather
@@ -76,18 +88,20 @@ order by 1
 ```
 
 Median pace of 5–15 km runs by the feels-like temperature while running (bands with at least 5 runs).
-Pace is in minutes per km, so higher is slower. The axes don't start at zero: the differences are small.
+Pace is minutes and seconds per km, so higher is slower. The axes don't start at zero: the differences are small.
 
-<LineChart data={heat} x=feels_like y=median_pace sort=false markers=true yScale=true yFmt="0.00" yAxisTitle="min/km" title="Median pace by feels-like temperature" />
+<LineChart data={heat} x=feels_like y=median_pace sort=false markers=true yScale=true yFmt="[m]:ss" yAxisTitle="min/km" title="Median pace by feels-like temperature"
+  echartsOptions={{ yAxis: { interval: 15 / 86400 } }} />
 <LineChart data={heat} x=feels_like y=median_hr sort=false markers=true yScale=true yFmt="0" yAxisTitle="bpm" title="Median heart rate by feels-like temperature" />
 
 ```sql runs_weather
-select activity_date, avg_feels_like_c, pace_min_per_km, distance_km
+select activity_date, avg_feels_like_c, pace_min_per_km / 1440 as pace, distance_km
 from motherduck.run_weather
 where distance_km between 5 and 15 and pace_min_per_km < 8
 ```
 
-<ScatterPlot data={runs_weather} x=avg_feels_like_c y=pace_min_per_km xAxisTitle="feels-like °C" yAxisTitle="min/km" title="Every 5-15 km run" />
+<ScatterPlot data={runs_weather} x=avg_feels_like_c y=pace yFmt="[m]:ss" xAxisTitle="feels-like °C" yAxisTitle="min/km" title="Every 5-15 km run"
+  echartsOptions={{ yAxis: { interval: 30 / 86400 } }} />
 
 ## Splits
 
@@ -109,8 +123,8 @@ limit 100
 ```sql splits
 select
   km,
-  pace_min_per_km      as pace,
-  gap_pace_min_per_km  as grade_adjusted_pace,
+  pace_min_per_km / 1440      as pace,
+  gap_pace_min_per_km / 1440  as grade_adjusted_pace,
   avg_hr,
   elevation_gain_m,
   elevation_loss_m,
@@ -121,13 +135,14 @@ where activity_id = '${inputs.run.value}'
 order by km
 ```
 
-<BarChart data={splits} x=km y={['pace', 'grade_adjusted_pace']} type=grouped xType=category yAxisTitle="min/km" title="Pace per km" />
+<BarChart data={splits} x=km y={['pace', 'grade_adjusted_pace']} type=grouped xType=category yFmt="[m]:ss" yAxisTitle="min/km" title="Pace per km"
+  echartsOptions={{ yAxis: { interval: 60 / 86400 } }} />
 <LineChart data={splits} x=km y=avg_hr xType=category yScale=true yAxisTitle="bpm" title="Heart rate per km" />
 
 <DataTable data={splits} rows=all>
   <Column id=km />
   <Column id=pace_per_km title="Pace /km" align=right />
-  <Column id=grade_adjusted_pace title="Grade-adjusted" fmt="0.00" />
+  <Column id=grade_adjusted_pace title="Grade-adjusted" fmt="[m]:ss" align=right />
   <Column id=avg_hr title="HR" fmt="0" />
   <Column id=elevation_gain_m title="Up (m)" fmt="0" />
   <Column id=elevation_loss_m title="Down (m)" fmt="0" />

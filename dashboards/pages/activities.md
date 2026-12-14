@@ -15,7 +15,7 @@ select
   activity_type,
   round(distance_km, 2)       as distance_km,
   round(moving_minutes, 1)    as moving_minutes,
-  round(pace_min_per_km, 2)   as pace_min_per_km,
+  pace_min_per_km / 1440      as pace,  -- in days, so fmt="[m]:ss" shows minutes and seconds
   avg_hr,
   training_load
 from motherduck.activities
@@ -23,4 +23,13 @@ where activity_type in ${inputs.activity_type.value}
 order by start_time_local desc
 ```
 
-<DataTable data={filtered} rows=25 search=true />
+<DataTable data={filtered} rows=25 search=true>
+  <Column id=start_time_local />
+  <Column id=activity_name />
+  <Column id=activity_type />
+  <Column id=distance_km />
+  <Column id=moving_minutes />
+  <Column id=pace title="Pace /km" fmt="[m]:ss" align=right />
+  <Column id=avg_hr />
+  <Column id=training_load />
+</DataTable>
