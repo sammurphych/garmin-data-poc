@@ -11,6 +11,7 @@ SELECT
   activity_type,
   COUNT(*)                                        AS activity_count,
   ROUND(SUM(distance_km), 2)                      AS distance_km,
+  ROUND(SUM(distance_km) / @km_per_mile, 2)       AS distance_mi,
   ROUND(SUM(moving_minutes), 1)                   AS moving_minutes,
   ROUND(SUM(elevation_gain_m))                    AS elevation_gain_m,
   ROUND(SUM(training_load), 1)                    AS training_load,

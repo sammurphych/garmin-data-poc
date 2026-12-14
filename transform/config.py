@@ -65,6 +65,8 @@ config = Config(
     # allow_partials lets `sqlmesh run --ignore-cron` process today so far, so an activity or weigh-in shows up
     # in the marts within the hour rather than after midnight; each such run redoes today. A plain `sqlmesh run`
     # still only processes finished days.
+    # @km_per_mile in a model. Every distance and pace in miles is converted with it.
+    variables={"km_per_mile": 1.609344},
     model_defaults=ModelDefaultsConfig(
         dialect="duckdb", start=os.getenv("GARMIN_START_DATE", "2009-12-01"), allow_partials=True,
     ),

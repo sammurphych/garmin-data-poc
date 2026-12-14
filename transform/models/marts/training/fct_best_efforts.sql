@@ -49,7 +49,7 @@ samples AS (
 targets AS (
   SELECT * FROM (
     VALUES
-      ('1 km', 1000.0), ('1 mile', 1609.344), ('5 km', 5000.0), ('10 km', 10000.0),
+      ('1 km', 1000.0), ('1 mile', 1000.0 * @km_per_mile), ('5 km', 5000.0), ('10 km', 10000.0),
       ('Half marathon', 21097.5), ('30 km', 30000.0), ('Marathon', 42195.0)
   ) AS t (effort, effort_m)  -- noqa: AL05
 ),
@@ -82,12 +82,13 @@ efforts AS (
 
 SELECT
   e.activity_id,
-  ANY_VALUE(r.activity_date)                               AS activity_date,
+  ANY_VALUE(r.activity_date)                                              AS activity_date,
   e.effort,
-  ANY_VALUE(e.effort_m) / 1000.0                           AS effort_km,
-  MIN(e.seconds)                                           AS best_seconds,
-  MIN(e.seconds) / 60.0 / (ANY_VALUE(e.effort_m) / 1000.0) AS pace_min_per_km,
-  ARG_MIN(e.start_timer_s, e.seconds)                      AS starts_at_timer_s
+  ANY_VALUE(e.effort_m) / 1000.0                                          AS effort_km,
+  MIN(e.seconds)                                                          AS best_seconds,
+  MIN(e.seconds) / 60.0 / (ANY_VALUE(e.effort_m) / 1000.0)                AS pace_min_per_km,
+  MIN(e.seconds) / 60.0 / (ANY_VALUE(e.effort_m) / 1000.0 / @km_per_mile) AS pace_min_per_mi,
+  ARG_MIN(e.start_timer_s, e.seconds)                                     AS starts_at_timer_s
 FROM efforts AS e
 INNER JOIN runs AS r USING (activity_id)
 WHERE e.seconds > 0 AND e.jumps = 0
