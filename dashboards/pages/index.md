@@ -5,8 +5,8 @@ title: Running
 Best efforts are the fastest stretch of each distance inside any run, from the per-second recordings,
 so a half marathon also sets a best 5 km and 10 km. Rides recorded as runs are left out.
 
-<ButtonGroup name=unit title="Units" defaultValue="km">
-  <ButtonGroupItem valueLabel="km" value="km" />
+<ButtonGroup name=unit title="Units">
+  <ButtonGroupItem valueLabel="km" value="km" default />
   <ButtonGroupItem valueLabel="miles" value="mi" />
 </ButtonGroup>
 
