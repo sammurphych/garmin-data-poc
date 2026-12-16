@@ -6,8 +6,8 @@ title: Activities
 select distinct activity_type from motherduck.activities order by 1
 ```
 
-<ButtonGroup name=unit title="Units" defaultValue="km">
-  <ButtonGroupItem valueLabel="km" value="km" />
+<ButtonGroup name=unit title="Units">
+  <ButtonGroupItem valueLabel="km" value="km" default />
   <ButtonGroupItem valueLabel="miles" value="mi" />
 </ButtonGroup>
 
