@@ -34,6 +34,7 @@ deltas AS (
     s.elevation_m - LAG(s.elevation_m) OVER w                              AS de,
     s.heart_rate,
     s.gap_speed_mps,
+    s.gap_is_estimated,
     s.cadence_spm,
     s.power_w
   FROM staging.stg_garmin__activity_samples AS s
@@ -53,6 +54,8 @@ SELECT
   1000.0 * @km_per_mile / 60.0
   / NULLIF(SUM(gap_speed_mps * dt) / NULLIF(SUM(CASE WHEN gap_speed_mps IS NOT NULL THEN dt END), 0), 0)
     AS gap_pace_min_per_mi,
+  -- Garmin sent no grade-adjusted speed for this split, so it's estimated (see stg_garmin__activity_samples).
+  BOOL_OR(gap_is_estimated)                                                             AS gap_is_estimated,
   SUM(heart_rate * dt) / NULLIF(SUM(CASE WHEN heart_rate IS NOT NULL THEN dt END), 0)   AS avg_hr,
   MAX(heart_rate)                                                                       AS max_hr,
   SUM(GREATEST(de, 0))                                                                  AS elevation_gain_m,
