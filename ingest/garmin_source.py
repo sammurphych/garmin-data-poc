@@ -202,12 +202,20 @@ def garmin_source(
         state = dlt.current.resource_state()
         failed = state.setdefault("failed_attempts", {})  # activity id (str) -> runs it has failed in
         skipped_this_run = 0
+        missing = []  # answered 404: asked for again on every run, until Garmin serves them
 
         def fetch(activity_id: int) -> list[dict]:
             nonlocal skipped_this_run
             try:
                 rows = recording(activity_id)
             except requests.RequestException as e:
+                # Since 17 December 2026 the Personal API answers 404 for every recording: the details path
+                # isn't on its list of allowed paths. Load the rest of Garmin's data without the recording, and
+                # keep the activity on the refetch list so a later run, or a fix, can fetch it.
+                if e.response is not None and e.response.status_code == 404:
+                    logger.warning(f"No recording for activity {activity_id} yet: Garmin answered 404")
+                    missing.append(activity_id)
+                    return []
                 if not _is_temporary(e):
                     raise
                 skipped_this_run += 1
@@ -225,7 +233,7 @@ def garmin_source(
             return rows
 
         # Skipped on earlier runs, and those the true-up found changed (activities, above).
-        refetch = dlt.current.source_state().get("recordings_to_refetch", [])
+        refetch = dlt.current.source_state().setdefault("recordings_to_refetch", [])
         retried = list(dict.fromkeys([int(i) for i in failed] + [int(i) for i in refetch]))
         for activity_id in retried:
             if rows := fetch(activity_id):
@@ -238,6 +246,7 @@ def garmin_source(
                     continue  # fetched above; loading it twice would duplicate its rows
                 if rows := fetch(a["activityId"]):
                     yield rows
+        refetch.extend(missing)
         _mark_loaded(end)
 
     @dlt.resource(name="sleep", primary_key="calendarDate", write_disposition="merge")
