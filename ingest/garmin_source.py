@@ -22,6 +22,7 @@ import dlt
 from dlt.common import logger
 from dlt.sources.helpers import requests
 
+from ingest import garmin_fit
 from ingest.garmin_auth import BASE_URL, get_access_token
 
 # Max date range per request, from Garmin's Personal API spec.
@@ -31,13 +32,10 @@ MAX_DAYS_HRV = 28  # not documented; kept conservative
 MAX_DAYS_ACTIVITIES = 365
 MAX_DAYS_VO2MAX = 365  # not documented; a full year is accepted
 ACTIVITY_PAGE_SIZE = 99
-# Per-second recordings are ~1 MB and ~2 s each, so a run fetches at most this many days of them.
+# Per-second recordings are about 1 s each to download, so a run fetches at most this many days of them.
 # The first backfill (~2,500 runs since 2009) then spreads over a couple of weeks of daily runs,
 # and an interrupted run loses at most one window.
 SAMPLES_DAYS_PER_RUN = 366
-DETAIL_MAX_SAMPLES = 100_000  # above any real activity (a 5 h run at 1 Hz is 18,000), so nothing is downsampled
-# Left out of the recordings: exact location shows where you live and run, and nothing downstream needs it.
-GPS_METRICS = {"directLatitude", "directLongitude"}
 REQUEST_PAUSE_S = 0.5  # rate limits aren't published, so be polite
 # A recording that still fails after the request retries (Garmin sometimes answers 504) is skipped and fetched
 # again on the next runs, up to this many runs. More failures than MAX_SKIPPED_PER_RUN in one run means Garmin
@@ -61,6 +59,12 @@ class GarminClient:
             return None
         resp.raise_for_status()
         return resp.json()
+
+    def get_file(self, path: str) -> bytes:
+        resp = requests.get(f"{BASE_URL}{path}", headers={**self._headers, "Accept": "*/*"}, timeout=120)
+        time.sleep(REQUEST_PAUSE_S)
+        resp.raise_for_status()
+        return resp.content
 
 
 def _is_temporary(e: requests.RequestException) -> bool:
@@ -179,21 +183,13 @@ def garmin_source(
         yield {"table_name": "activities", "listed_at": datetime.now(UTC)}
 
     # One row per recorded sample (about one a second) of each activity: elapsed/timer/moving time, distance,
-    # heart rate, speed, grade-adjusted speed, elevation, cadence, power, running dynamics. Column names follow
-    # Garmin's metric keys (directHeartRate -> direct_heart_rate), and older watches record fewer of them.
-    # An activity's rows are replaced as a whole when it is fetched again (lookback days).
+    # heart rate, speed, elevation, cadence, power, running dynamics, from the activity's original FIT file (see
+    # ingest/garmin_fit.py). Column names follow Garmin's metric keys (directHeartRate -> direct_heart_rate), and
+    # older watches record fewer of them. An activity's rows are replaced as a whole when it is fetched again
+    # (lookback days).
     def recording(activity_id: int) -> list[dict]:
-        body = client.get(f"/activity-service/activity/{activity_id}/details",
-                          {"maxChartSize": DETAIL_MAX_SAMPLES, "maxPolylineSize": 0})
-        samples = (body or {}).get("activityDetailMetrics") or []
-        if not samples:
-            return []  # manual entries and some indoor activities have no recording
-        keys = {d["metricsIndex"]: d["key"] for d in body["metricDescriptors"]}
-        return [
-            {"activity_id": activity_id, "sample_index": i,
-             **{keys[j]: v for j, v in enumerate(s["metrics"]) if keys.get(j) not in GPS_METRICS}}
-            for i, s in enumerate(samples)
-        ]
+        content = client.get_file(f"/download-service/files/activity/{activity_id}")
+        return garmin_fit.samples(activity_id, garmin_fit.fit_from_zip(content))
 
     @dlt.resource(name="activity_samples", merge_key="activity_id",
                   write_disposition={"disposition": "merge", "strategy": "delete-insert"},
@@ -202,19 +198,17 @@ def garmin_source(
         state = dlt.current.resource_state()
         failed = state.setdefault("failed_attempts", {})  # activity id (str) -> runs it has failed in
         skipped_this_run = 0
-        missing = []  # answered 404: asked for again on every run, until Garmin serves them
 
         def fetch(activity_id: int) -> list[dict]:
             nonlocal skipped_this_run
             try:
                 rows = recording(activity_id)
+            except ValueError as e:  # a FIT file that doesn't decode: skip it rather than fail every load
+                logger.warning(f"Skipping the recording of activity {activity_id}: {e}")
+                return []
             except requests.RequestException as e:
-                # Since 17 December 2026 the Personal API answers 404 for every recording: the details path
-                # isn't on its list of allowed paths. Load the rest of Garmin's data without the recording, and
-                # keep the activity on the refetch list so a later run, or a fix, can fetch it.
+                # Manual entries have no file to download.
                 if e.response is not None and e.response.status_code == 404:
-                    logger.warning(f"No recording for activity {activity_id} yet: Garmin answered 404")
-                    missing.append(activity_id)
                     return []
                 if not _is_temporary(e):
                     raise
@@ -246,7 +240,6 @@ def garmin_source(
                     continue  # fetched above; loading it twice would duplicate its rows
                 if rows := fetch(a["activityId"]):
                     yield rows
-        refetch.extend(missing)
         _mark_loaded(end)
 
     @dlt.resource(name="sleep", primary_key="calendarDate", write_disposition="merge")
